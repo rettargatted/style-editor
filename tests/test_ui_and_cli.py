@@ -56,7 +56,9 @@ class TestWebUI(unittest.TestCase):
             html = resp.read().decode("utf-8")
             self.assertEqual(resp.status, 200)
         self.assertIn("style-editor", html)
-        self.assertIn('<meta name="color-scheme" content="dark">', html)
+        self.assertIn('<meta name="color-scheme" content="light dark">', html)
+        self.assertIn('id="settings-dialog"', html)
+        self.assertIn('switch', html)
         self.assertIn('command', html)
         self.assertIn('--copy', html)
         self.assertIn('role="status"', html)
@@ -73,7 +75,13 @@ class TestWebUI(unittest.TestCase):
         self.assertEqual(code, 400)
 
     def test_polish_stream_emits_progress_and_result_sse(self) -> None:
-        def fake_polish(text: str, language: str = "auto", mode: str = "max", progress_cb=None) -> dict:
+        def fake_polish(
+            text: str,
+            language: str = "auto",
+            mode: str = "max",
+            progress_cb=None,
+            **kwargs,
+        ) -> dict:
             if progress_cb:
                 progress_cb(1, 5, "EN traj 1/5 round 1/5")
             return {
@@ -84,6 +92,12 @@ class TestWebUI(unittest.TestCase):
                 "paragraph_scores": [],
                 "detector_notes": [],
                 "flagged_sentences": [],
+                "sentence_audit": [],
+                "all_detectors": {},
+                "traffic_light": "green",
+                "repair_instructions": [],
+                "profile_used": "chat",
+                "synced": True,
                 "kept_original": [],
                 "status": "READY",
             }

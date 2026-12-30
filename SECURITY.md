@@ -26,6 +26,7 @@
 | `~/.cache/huggingface/hub/` | 7 neural detector model weights (~7.2 GB total, downloaded once at setup) |
 | Ollama's local model store | `hip-llama3-8b:latest` (~9.0 GB `int8` or ~5.5 GB `int4`) and optional `raiw-text-rewriter-12b` (~8.5 GB) |
 | `-o <file>` (optional, `cli.py` only) | Writes polished text only to the explicit path you pass |
+| `~/.style-editor/config.json` | Optional dual-profile settings (`sync_profiles`, thresholds, theme, UI language) — never stores drafts or history |
 | Temporary build directory (auto-deleted) | Intermediate safetensors shards during `scripts/build_hip_llama3_8b.py` — removed as soon as Ollama import finishes |
 | `stderr` log lines | Diagnostic progress and guard rejection reasons (never sent externally) |
 

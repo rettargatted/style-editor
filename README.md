@@ -35,7 +35,10 @@ A web chat cannot install local models. In a web chat, the same message applies 
 
 ## Two ways to use it
 
-1. **Standalone (no AI client needed)** — paste any draft directly into the local Web Chat UI or Terminal CLI:
+1. **Standalone Studio Workbench (no AI client needed)** — open the full local Web Chat UI (`ui.py`, `http://127.0.0.1:7860`) featuring:
+   - Built-in **7-detector traffic-light inspector** (all 7 offline neural detectors including `MAGE Longformer` & `RADAR-Vicuna-7B` — a local GPTZero-twin check with green/yellow/red sentence highlighting and click-to-inspect diagnosis, zero external checker site needed).
+   - **Live diagnostic console** (`INFO` / `WARN` / `ERROR` filters, copy/clear) + real-time progress bar and **Cancel**.
+   - **Granular settings modal** with **Sync Chat ↔ AI (MCP)** toggle (mirror settings automatically OR keep separate profiles for the local chat and your connected AI assistant, stored atomically in `~/.style-editor/config.json`), Dark/Light/System theme, and RU/EN/UK UI.
    ```bash
    # macOS / Linux
    .venv/bin/python ui.py --open

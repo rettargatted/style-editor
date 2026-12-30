@@ -90,6 +90,7 @@ def _run_once(
         language=lang,
         mode="max",
         progress_cb=None if as_json else _print_progress,
+        profile="chat",
     )
     notes = res.get("detector_notes") or []
     has_err = any(str(n).startswith("ОШИБКА:") for n in notes)
@@ -105,11 +106,14 @@ def _run_once(
         print(out)
 
     if not as_json:
+        light = str(res.get("traffic_light") or "green").upper()
         print(
-            f"[status={res.get('status')} passes={res.get('passes_used')} "
+            f"[status={res.get('status')} light={light} passes={res.get('passes_used')} "
             f"after={res.get('ai_score_after')}%]",
             file=sys.stderr,
         )
+        for item in (res.get("repair_instructions") or [])[:4]:
+            print(f"  ! {item}", file=sys.stderr)
         if has_err:
             for n in notes:
                 if str(n).startswith("ОШИБКА:"):

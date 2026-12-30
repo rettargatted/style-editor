@@ -11,13 +11,18 @@ import math
 import os
 import re
 import sys
+import threading
+import time
 from collections import Counter
 from collections.abc import Callable
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
 
 import httpx
 from mcp.server.mcpserver import Context, MCPServer
+
+import config as app_config
 
 if hasattr(sys.stderr, "reconfigure"):
     try:
@@ -31,6 +36,43 @@ logging.basicConfig(
     format="%(asctime)s [style-editor] %(levelname)s: %(message)s",
 )
 log = logging.getLogger("style-editor")
+
+
+class _JobLogHandler(logging.Handler):
+    """Forwards log records emitted by a specific worker thread to a live UI callback."""
+
+    def __init__(self, thread_id: int, callback: Callable[[dict], None]) -> None:
+        super().__init__(level=logging.INFO)
+        self._thread_id = thread_id
+        self._callback = callback
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if record.thread != self._thread_id:
+            return
+        try:
+            self._callback(
+                {
+                    "ts": time.strftime("%H:%M:%S", time.localtime(record.created)),
+                    "level": record.levelname,
+                    "message": record.getMessage(),
+                }
+            )
+        except Exception:
+            pass
+
+
+@contextmanager
+def capture_job_logs(callback: Callable[[dict], None] | None):
+    if callback is None:
+        yield
+        return
+    handler = _JobLogHandler(threading.get_ident(), callback)
+    log.addHandler(handler)
+    try:
+        yield
+    finally:
+        log.removeHandler(handler)
+
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -721,6 +763,253 @@ def _sentence_level_audit_multi(text: str, top_k: int = 4) -> list[dict]:
                 scored.append({"sentence": sent[:160], "ai_pct": ai_pct})
     scored.sort(key=lambda x: x["ai_pct"], reverse=True)
     return scored[:top_k]
+
+
+def _sentence_pattern_reasons(sent: str, lang: Literal["en", "ru", "uk"], max_w: int = 36) -> list[str]:
+    reasons: list[str] = []
+    words = len(re.findall(r"\w+", sent))
+    if words > max_w:
+        reasons.append(f"Длинное предложение ({words} слов > {max_w})")
+    low = sent.lower()
+    cliches = [c for c in _CLICHES.get(lang, ()) if c in low]
+    if cliches:
+        reasons.append(f"AI-клише: {', '.join(cliches[:2])}")
+    if lang == "en":
+        if re.search(
+            r"[A-Za-z0-9'-]{2,}(?:\s+[A-Za-z0-9'-]+){0,6},\s+"
+            r"[A-Za-z0-9'-]{2,}(?:\s+[A-Za-z0-9'-]+){0,6},?\s+and\s+"
+            r"[A-Za-z0-9'-]{2,}(?:\s+[A-Za-z0-9'-]+){0,6}",
+            sent,
+            re.I,
+        ):
+            reasons.append("Everything in threes (A, B, and C)")
+        vocab = _DRESSED_VERBS_VOCAB_RE.findall(sent)
+        if vocab:
+            reasons.append(f"AI Vocab: {', '.join(dict.fromkeys(w.lower() for w in vocab))}")
+        if _TRAILING_PARTICIPIAL_RE.search(sent):
+            reasons.append("Хвост -ing с оценкой (WP:AISIGNS)")
+        if _AI_OPENERS_EN_RE.search(sent):
+            reasons.append("Шаблонный AI-зачин")
+    for label, rx in (
+        ("Not just X, but Y", _NOT_JUST_BUT_RE),
+        ("Phantom Experts", _PHANTOM_EXPERTS_RE),
+        ("Empty Commentary", _EMPTY_COMMENTARY_RE),
+        ("Sales-Pitch", _SALES_OVERBLOWN_RE),
+        ("Formulaic Metaphor", _FORMULAIC_METAPHOR_RE),
+    ):
+        if rx.search(sent):
+            reasons.append(label)
+    return reasons
+
+
+def _all_detectors_dict(ev: dict) -> dict[str, int | None]:
+    return {
+        "desklib": ev.get("desklib_ai_pct"),
+        "raid_mage": ev.get("raid_mage_ai_pct"),
+        "roberta": ev.get("roberta_ai_pct"),
+        "modernbert": ev.get("modernbert_ai_pct"),
+        "mage": ev.get("mage_ai_pct"),
+        "radar": ev.get("radar_paraphrase_pct"),
+        "xlm": ev.get("xlm_ai_pct"),
+    }
+
+
+def _build_sentence_audit(
+    text: str,
+    lang: Literal["en", "ru", "uk"],
+    ev: dict,
+    cfg: dict | None = None,
+    *,
+    score_loaded_neural: bool = False,
+) -> list[dict]:
+    """
+    Grade every sentence green/yellow/red with exact reasons.
+    When `score_loaded_neural=True`, uses already-cached PyTorch detectors (zero heavy cold-load)
+    plus per-sentence AI pattern rules and `ev["flagged_sentences"]`.
+    """
+    cleaned = _clean_invisible(text).strip()
+    if not cleaned:
+        return []
+    max_w = int((cfg or {}).get("max_sentence_words", EN_TARGET_MAX_W))
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n{2,}", cleaned) if len(s.strip()) > 3]
+    if not sentences:
+        return []
+
+    flagged_map: list[tuple[str, int]] = []
+    for item in ev.get("flagged_sentences") or []:
+        if isinstance(item, dict) and item.get("sentence"):
+            flagged_map.append((str(item["sentence"]).lower().strip(), int(item.get("ai_pct", 60))))
+
+    audit: list[dict] = []
+    rm_pair = _raid_mage_detector_cache if (score_loaded_neural and lang == "en") else None
+    rob_pair = _neural_detector_cache if (score_loaded_neural and lang == "en") else None
+    rad_pair = _radar_detector_cache if (score_loaded_neural and lang == "en") else None
+    xlm_pair = _xlm_detector_cache if (score_loaded_neural and lang in ("ru", "uk")) else None
+
+    for idx, sent in enumerate(sentences, 1):
+        reasons = _sentence_pattern_reasons(sent, lang, max_w=max_w)
+        pct = 0
+        sent_low = sent.lower()
+
+        # Inherit neural flagged sentence scores when matching prefix
+        for f_txt, f_pct in flagged_map:
+            probe = f_txt[:40]
+            if probe and (probe in sent_low or sent_low[:40] in f_txt):
+                if f_pct > pct:
+                    pct = f_pct
+                    reasons.insert(0, f"Нейродетектор флаганул предложение ({f_pct}%)")
+                break
+
+        if score_loaded_neural and len(sent) > 15:
+            window = sent if len(sent) >= 90 else (
+                f"{sentences[idx - 2]} {sent}" if idx > 1 else (
+                    f"{sent} {sentences[idx]}" if idx < len(sentences) else sent
+                )
+            )
+            det_scores: list[tuple[str, int]] = []
+            try:
+                if rm_pair is not None:
+                    tok, mdl, torch = rm_pair
+                    with torch.no_grad():
+                        enc = tok(window, truncation=True, max_length=256, return_tensors="pt")
+                        det_scores.append(("RAID+MAGE", int(round(torch.softmax(mdl(**enc).logits, dim=-1)[0, 1].item() * 100.0))))
+                if rob_pair is not None:
+                    tok, mdl, torch = rob_pair
+                    with torch.no_grad():
+                        enc = tok(window, truncation=True, max_length=256, return_tensors="pt")
+                        det_scores.append(("RoBERTa", int(round(torch.softmax(mdl(**enc).logits, dim=-1)[0, 1].item() * 100.0))))
+                if rad_pair is not None:
+                    tok, mdl, torch = rad_pair
+                    with torch.no_grad():
+                        enc = tok(window, truncation=True, max_length=256, return_tensors="pt")
+                        logits = mdl(**enc).logits.float()
+                        det_scores.append(("RADAR", int(round(torch.softmax(logits, dim=-1)[0, 0].item() * 100.0))))
+                if xlm_pair is not None:
+                    tok, mdl, torch = xlm_pair
+                    with torch.no_grad():
+                        enc = tok(window, truncation=True, max_length=256, return_tensors="pt")
+                        det_scores.append(("XLM-RoBERTa", int(round(torch.softmax(mdl(**enc).logits, dim=-1)[0, 1].item() * 100.0))))
+            except Exception:
+                det_scores = []
+
+            for d_name, d_pct in det_scores:
+                if d_pct > pct:
+                    pct = d_pct
+                if d_pct >= 35:
+                    tag = f"{d_name}: {d_pct}%"
+                    if not any(tag in r for r in reasons):
+                        reasons.append(tag)
+
+        # Heuristic floor if explicit AI patterns were found in the sentence
+        pat_only = [r for r in reasons if "Нейродетектор" not in r and ":" not in r[:14]]
+        if pat_only and pct < 35:
+            pct = max(pct, min(60, 20 + len(pat_only) * 18))
+
+        grade = "red" if pct >= 65 else ("yellow" if pct >= 35 else "green")
+        audit.append(
+            {
+                "index": idx,
+                "sentence": sent,
+                "ai_pct": pct,
+                "grade": grade,
+                "reasons": reasons,
+            }
+        )
+    return audit
+
+
+def _evaluate_traffic_light(
+    text: str,
+    lang: Literal["en", "ru", "uk"],
+    ev: dict,
+    sentence_audit: list[dict],
+    cfg: dict | None = None,
+) -> tuple[str, list[str]]:
+    """
+    Compute overall green / yellow / red traffic light and actionable repair instructions
+    for both the built-in auto-repair loop and connected MCP AI assistants.
+    """
+    p = cfg or app_config.DEFAULT_PROFILE
+    repair: list[str] = []
+    words = len(text.split())
+    short_cutoff = int(p.get("short_en_word_cutoff", 80))
+    short_en = lang == "en" and (words < short_cutoff or len(text) < short_cutoff * 6)
+    strict_gate = bool(p.get("strict_paraphrase_gate", True))
+
+    if lang == "en":
+        desk = ev.get("desklib_ai_pct")
+        rm = ev.get("raid_mage_ai_pct")
+        rob = ev.get("roberta_ai_pct")
+        mage = ev.get("mage_ai_pct")
+        radar = ev.get("radar_paraphrase_pct")
+        mb = ev.get("modernbert_ai_pct")
+
+        primary_fail: list[str] = []
+        paraphrase_fail: list[str] = []
+
+        if not short_en and desk is not None and desk > int(p.get("target_desklib_pct", EN_TARGET_DESKLIB)):
+            primary_fail.append(f"Desklib {desk}% > {p.get('target_desklib_pct', EN_TARGET_DESKLIB)}%")
+        rm_thr = 20 if short_en else int(p.get("target_raid_mage_pct", 15))
+        if rm is not None and rm > rm_thr:
+            primary_fail.append(f"RAID+MAGE {rm}% > {rm_thr}%")
+        if rob is not None and rob > int(p.get("target_roberta_pct", 25)):
+            primary_fail.append(f"RoBERTa {rob}% > {p.get('target_roberta_pct', 25)}%")
+
+        if strict_gate and not short_en:
+            if mage is not None and mage > int(p.get("target_mage_pct", 30)):
+                paraphrase_fail.append(f"MAGE Longformer {mage}% > {p.get('target_mage_pct', 30)}%")
+            if radar is not None and radar > int(p.get("target_radar_pct", 35)):
+                paraphrase_fail.append(f"RADAR Paraphrase {radar}% > {p.get('target_radar_pct', 35)}%")
+            if mb is not None and mb > int(p.get("target_modernbert_pct", 25)):
+                paraphrase_fail.append(f"ModernBERT-8K {mb}% > {p.get('target_modernbert_pct', 25)}%")
+
+        yellow_sents = [s for s in sentence_audit if s["grade"] == "yellow"]
+        red_sents = [s for s in sentence_audit if s["grade"] == "red"]
+
+        max_primary = max([x for x in (desk if not short_en else None, rm, rob) if x is not None] or [0])
+        if primary_fail and (max_primary >= 65 or len(red_sents) >= 2):
+            light = "red"
+        elif primary_fail or paraphrase_fail:
+            light = "yellow"
+        elif strict_gate and not short_en and (red_sents or yellow_sents) and (mage is not None or radar is not None):
+            light = "yellow"
+        else:
+            light = "green"
+
+        if primary_fail:
+            repair.append(
+                "Основные детекторы выше порога (" + ", ".join(primary_fail) + "): перепиши слабые места с более естественным, неровным ритмом предложений."
+            )
+        if paraphrase_fail:
+            repair.append(
+                "Детекторы перефразирования (GPTZero-аналоги: " + ", ".join(paraphrase_fail) + ") видят след ИИ/рерайта: избегай симметричных оборотов и искусственных синонимов, разбей длинные предложения и начни с конкретного факта."
+            )
+        for s in (red_sents + yellow_sents)[:4]:
+            why = "; ".join(s["reasons"][:3]) if s["reasons"] else f"{s['ai_pct']}% AI"
+            repair.append(f"Предложение #{s['index']} [{s['grade'].upper()}, {s['ai_pct']}%]: «{s['sentence'][:120]}» — {why}.")
+        return light, repair
+
+    # RU / UK
+    thr = int(p.get("target_ai_pct_ru_uk", TARGET_AI_PCT))
+    score = int(ev.get("score_pct", 0))
+    xlm = ev.get("xlm_ai_pct")
+    if score >= 65 or (xlm is not None and xlm >= 70):
+        light = "red"
+    elif score > thr or (xlm is not None and xlm > max(20, thr + 10)):
+        light = "yellow"
+    else:
+        light = "green"
+
+    if light != "green":
+        repair.append(
+            f"Локальный скор {score}% (порог {thr}%)"
+            + (f", XLM-RoBERTa {xlm}%" if xlm is not None else "")
+            + ": убери канцелярит, поменяй порядок слов и разной длины предложения без потери цифр и смысла."
+        )
+        for s in [x for x in sentence_audit if x["grade"] in ("red", "yellow")][:4]:
+            why = "; ".join(s["reasons"][:3]) if s["reasons"] else f"{s['ai_pct']}% AI"
+            repair.append(f"Предложение #{s['index']} [{s['grade'].upper()}, {s['ai_pct']}%]: «{s['sentence'][:120]}» — {why}.")
+    return light, repair
 
 
 def _sentence_level_audit_en(text: str, top_k: int = 4) -> list[dict]:
@@ -1732,6 +2021,7 @@ def _generate_hip_trajectory(
     label: str = "",
     prog_cur: float = 1.0,
     prog_total: float = 15.0,
+    cancel_event: threading.Event | None = None,
 ) -> tuple[str | None, int, int, str]:
     """Run one hot sequential CMU HIP trajectory with zero detector reloads inside."""
     current = orig_chunk
@@ -1740,6 +2030,8 @@ def _generate_hip_trajectory(
     last_reason = ""
 
     while True:
+        if cancel_event is not None and cancel_event.is_set():
+            return (current if accepted_rounds > 0 else None), accepted_rounds, attempt, "CANCELLED"
         rhythm_now, _, _, _, _ = _en_rhythm_ok(current, accepted_rounds, target_accepted)
         if rhythm_now:
             break
@@ -1796,13 +2088,21 @@ def _run_en_batched_waves(
     client: httpx.Client,
     chunks: list[tuple[bool, str]],
     progress_cb: Callable[[float, float, str], None] | None = None,
+    *,
+    wave_size: int | None = None,
+    max_waves: int | None = None,
+    target_rounds: int | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> tuple[str, int, list[dict[str, str]], dict]:
     """
     Batched hot-Ollama wave engine for English:
     - Keeps hip-llama3-8b hot continuously across ALL pending units x trajectories in a wave.
-    - Unloads Ollama ONCE per wave, then loads ONLY the 3 calibrated EN detectors ONCE to audit all candidates.
-    - Automatically runs up to HIP_MAX_WAVES waves until every unit passes READY (zero early NEEDS_REVIEW).
+    - Unloads Ollama ONCE per wave, then loads ONLY the calibrated EN detectors ONCE to audit all candidates.
+    - Automatically runs up to max_waves waves until every unit passes READY (zero early NEEDS_REVIEW).
     """
+    eff_wave_size = HIP_WAVE_SIZE if wave_size is None else max(1, wave_size)
+    eff_max_waves = HIP_MAX_WAVES if max_waves is None else max(1, max_waves)
+    eff_rounds = HIP_EN_ROUNDS if target_rounds is None else max(3, target_rounds)
     wave_temps = [
         [0.98, 1.03],
         [0.95, 1.06],
@@ -1889,11 +2189,13 @@ def _run_en_batched_waves(
 
     total_passes = 0
     max_accepted = 0
-    est_total = float(max(1, len(units)) * HIP_WAVE_SIZE * 2)
+    est_total = float(max(1, len(units)) * eff_wave_size * 2)
     step_counter = 0
     cached_final: tuple[str, dict] | None = None
 
-    for wave in range(1, HIP_MAX_WAVES + 1):
+    for wave in range(1, eff_max_waves + 1):
+        if cancel_event is not None and cancel_event.is_set():
+            break
         pending = [u for u in units if not u["done"]]
         if not pending:
             break
@@ -1906,19 +2208,23 @@ def _run_en_batched_waves(
         wave_cands: dict[int, list[tuple[str, int]]] = {}
 
         for u_idx, u in enumerate(pending, 1):
+            if cancel_event is not None and cancel_event.is_set():
+                break
             is_short_bullet = u["is_list_item"] and len(u["orig"].split()) < 25
-            unit_target = 3 if is_short_bullet else HIP_EN_ROUNDS
+            unit_target = 3 if is_short_bullet else eff_rounds
             unit_bonus = 0 if wave == 1 else 1
             unit_max_attempts = (6 if wave == 1 else 7) if is_short_bullet else max_attempts
             min_cand_acc = 2 if is_short_bullet else 3
-            n_trajs = HIP_WAVE_SIZE
+            n_trajs = eff_wave_size
             seen_low: set[str] = set()
             cands: list[tuple[str, int]] = []
             for t_idx in range(n_trajs):
+                if cancel_event is not None and cancel_event.is_set():
+                    break
                 step_counter += 1
                 temp = temps[(t_idx + wave - 1) % len(temps)]
                 seed_base = wave * 100000 + u_idx * 10000 + (t_idx + 1) * 1000
-                label = f"EN wave {wave}/{HIP_MAX_WAVES} part {u_idx}/{len(pending)} traj {t_idx + 1}/{n_trajs}"
+                label = f"EN wave {wave}/{eff_max_waves} part {u_idx}/{len(pending)} traj {t_idx + 1}/{n_trajs}"
                 cand, acc, used, reason = _generate_hip_trajectory(
                     client,
                     u["orig"],
@@ -1931,6 +2237,7 @@ def _run_en_batched_waves(
                     label=label,
                     prog_cur=float(min(step_counter, est_total)),
                     prog_total=max(est_total, float(step_counter)),
+                    cancel_event=cancel_event,
                 )
                 total_passes += used
                 if cand is None:
@@ -2028,7 +2335,7 @@ def _run_en_batched_waves(
             elif (
                 all(u_chk["done"] for u_chk in units)
                 or not any(not u_chk["is_list_item"] for u_chk in units if not u_chk["done"])
-            ) and wave < HIP_MAX_WAVES:
+            ) and wave < eff_max_waves:
                 reopen = max(units, key=lambda x: (not x["is_list_item"], len(x["orig"])))
                 reopen["done"] = False
 
@@ -2240,9 +2547,17 @@ def check_ai_score(
         text = "" if text is None else str(text)
     cleaned = _clean_invisible(text).strip()
     lang = _normalize_language(language, cleaned)
+    cfg = app_config.get_profile("mcp")
     res = _analyze_ai_score(cleaned, lang)
     res["language"] = lang
-    res["passed"] = res["score_pct"] <= TARGET_AI_PCT
+    sent_audit = _build_sentence_audit(cleaned, lang, res, cfg, score_loaded_neural=True)
+    traffic_light, repair = _evaluate_traffic_light(cleaned, lang, res, sent_audit, cfg)
+    res["all_detectors"] = _all_detectors_dict(res)
+    res["sentence_audit"] = sent_audit
+    res["traffic_light"] = traffic_light
+    res["repair_instructions"] = repair
+    res["passed"] = traffic_light == "green" and res["score_pct"] <= int(cfg.get("target_ai_pct_ru_uk", TARGET_AI_PCT)) if lang != "en" else traffic_light == "green"
+    _release_neural_detectors()
     return res
 
 
@@ -2251,8 +2566,14 @@ def _polish_style_sync(
     language: str = "auto",
     mode: str = "max",
     progress_cb: Callable[[float, float, str], None] | None = None,
+    *,
+    profile: Literal["mcp", "chat"] = "mcp",
+    cancel_event: threading.Event | None = None,
 ) -> dict:
     _ = mode  # Single unified max-quality mode (parameter kept for backward compatibility)
+    full_cfg = app_config.load_config()
+    cfg = app_config.get_profile(profile)
+    synced = bool(full_cfg.get("sync_profiles", True))
     if not isinstance(text, str):
         text = "" if text is None else str(text)
     cleaned = _clean_invisible(text).strip()
@@ -2265,6 +2586,12 @@ def _polish_style_sync(
             "paragraph_scores": [],
             "detector_notes": [],
             "flagged_sentences": [],
+            "sentence_audit": [],
+            "all_detectors": _all_detectors_dict({}),
+            "traffic_light": "green",
+            "repair_instructions": [],
+            "profile_used": profile,
+            "synced": synced,
             "kept_original": [],
             "status": "READY",
         }
@@ -2273,33 +2600,46 @@ def _polish_style_sync(
     # Zero-bypass policy: every prose text of ANY length goes through full local humanization.
     before = _analyze_ai_score(cleaned, lang, use_neural=False)
     log.info(
-        "polish_style(max) called: lang=%s chars=%d words=%d score_before=%d%% (heur-only)",
+        "polish_style(max) called: profile=%s synced=%s lang=%s chars=%d words=%d score_before=%d%% (heur-only)",
+        profile,
+        synced,
         lang,
         len(cleaned),
         len(cleaned.split()),
         before["score_pct"],
     )
 
+    chunk_limit = int(cfg.get("chunk_max_chars", CHUNK_MAX_CHARS))
     blocks = _split_blocks(cleaned)
-    chunks = _group_prose_chunks(blocks, max_chars=CHUNK_MAX_CHARS)
+    chunks = _group_prose_chunks(blocks, max_chars=chunk_limit)
 
     results: list[str] = []
     orig_aligned: list[str] = []
     kept: list[dict[str, str]] = []
     max_passes = 0
 
-    def fail(message: str) -> dict:
+    def fail(message: str, status_val: str = "NEEDS_REVIEW") -> dict:
         return {
             "text": text,
             "ai_score_before": before["score_pct"],
             "ai_score_after": before["score_pct"],
-            "passes_used": 0,
+            "passes_used": max_passes,
             "paragraph_scores": [],
-            "detector_notes": [f"ОШИБКА: {message}"],
+            "detector_notes": [f"ОШИБКА: {message}"] if status_val != "CANCELLED" else ["Задача отменена пользователем."],
             "flagged_sentences": before.get("flagged_sentences", []),
+            "sentence_audit": [],
+            "all_detectors": _all_detectors_dict({}),
+            "traffic_light": "red" if status_val != "CANCELLED" else "yellow",
+            "repair_instructions": [],
+            "profile_used": profile,
+            "synced": synced,
             "kept_original": [],
-            "status": "NEEDS_REVIEW",
+            "status": status_val,
         }
+
+    sentence_audit: list[dict] = []
+    repair_instructions: list[str] = []
+    traffic_light = "green"
 
     try:
         with httpx.Client() as client:
@@ -2309,11 +2649,102 @@ def _polish_style_sync(
                 return fail(f"Ollama не отвечает на {OLLAMA_BASE_URL} ({exc}). Запусти Ollama.")
 
             if lang == "en":
+                eff_wave_size = int(cfg.get("hip_wave_size", HIP_WAVE_SIZE))
+                eff_max_waves = int(cfg.get("hip_max_waves", HIP_MAX_WAVES))
+                eff_rounds = int(cfg.get("hip_rounds", HIP_EN_ROUNDS))
                 final_text, max_passes, kept, after = _run_en_batched_waves(
-                    client, chunks, progress_cb=progress_cb
+                    client,
+                    chunks,
+                    progress_cb=progress_cb,
+                    wave_size=eff_wave_size,
+                    max_waves=eff_max_waves,
+                    target_rounds=eff_rounds,
+                    cancel_event=cancel_event,
                 )
+                if cancel_event is not None and cancel_event.is_set():
+                    _unload_model(client, MODEL_EN)
+                    _release_neural_detectors()
+                    return fail("cancelled", status_val="CANCELLED")
+
+                # Built-in GPTZero-twin strict 6-detector final gate & automatic yellow repair loop
+                short_en_final = len(final_text.split()) < int(cfg.get("short_en_word_cutoff", 80)) or len(final_text) < int(cfg.get("short_en_word_cutoff", 80)) * 6
+                if bool(cfg.get("strict_paraphrase_gate", True)) and not short_en_final:
+                    full_ev = _analyze_ai_score(final_text, "en", use_neural=True, calibrated_en_only=False)
+                    if any(full_ev.get(k) is not None for k in ("mage_ai_pct", "radar_paraphrase_pct", "modernbert_ai_pct")):
+                        after = {**full_ev, "_all_units_done": after.get("_all_units_done", False)}
+                        sentence_audit = _build_sentence_audit(final_text, "en", after, cfg, score_loaded_neural=True)
+                        traffic_light, repair_instructions = _evaluate_traffic_light(final_text, "en", after, sentence_audit, cfg)
+
+                        repair_budget = int(cfg.get("max_repair_rounds", 2)) if bool(cfg.get("auto_repair_yellow", True)) else 0
+                        best_tuple = (
+                            0 if traffic_light == "green" else (1 if traffic_light == "yellow" else 2),
+                            max(
+                                int(after.get("mage_ai_pct") or 0),
+                                int(after.get("radar_paraphrase_pct") or 0),
+                                int(after.get("desklib_ai_pct") or 0),
+                                int(after.get("raid_mage_ai_pct") or 0),
+                            ),
+                            final_text,
+                            after,
+                            sentence_audit,
+                            repair_instructions,
+                            traffic_light,
+                        )
+                        for r_idx in range(1, repair_budget + 1):
+                            if best_tuple[0] == 0:
+                                break
+                            if cancel_event is not None and cancel_event.is_set():
+                                break
+                            log.warning(
+                                "Strict 7-detector gate flagged %s (MAGE=%s%% RADAR=%s%% Desklib=%s%%). Auto-repair round %d/%d...",
+                                best_tuple[6].upper(),
+                                best_tuple[3].get("mage_ai_pct"),
+                                best_tuple[3].get("radar_paraphrase_pct"),
+                                best_tuple[3].get("desklib_ai_pct"),
+                                r_idx,
+                                repair_budget,
+                            )
+                            if progress_cb is not None:
+                                progress_cb(float(r_idx), float(repair_budget), f"Auto-repair yellow/red {r_idx}/{repair_budget}")
+                            r_text, r_passes, r_kept, _ = _run_en_batched_waves(
+                                client,
+                                chunks,
+                                progress_cb=progress_cb,
+                                wave_size=eff_wave_size,
+                                max_waves=1,
+                                target_rounds=eff_rounds,
+                                cancel_event=cancel_event,
+                            )
+                            max_passes = max(max_passes, r_passes)
+                            if r_kept or (cancel_event is not None and cancel_event.is_set()):
+                                continue
+                            r_ev = _analyze_ai_score(r_text, "en", use_neural=True, calibrated_en_only=False)
+                            r_sents = _build_sentence_audit(r_text, "en", r_ev, cfg, score_loaded_neural=True)
+                            r_light, r_repair = _evaluate_traffic_light(r_text, "en", r_ev, r_sents, cfg)
+                            cand_tuple = (
+                                0 if r_light == "green" else (1 if r_light == "yellow" else 2),
+                                max(
+                                    int(r_ev.get("mage_ai_pct") or 0),
+                                    int(r_ev.get("radar_paraphrase_pct") or 0),
+                                    int(r_ev.get("desklib_ai_pct") or 0),
+                                    int(r_ev.get("raid_mage_ai_pct") or 0),
+                                ),
+                                r_text,
+                                r_ev,
+                                r_sents,
+                                r_repair,
+                                r_light,
+                            )
+                            if cand_tuple[:2] < best_tuple[:2]:
+                                best_tuple = cand_tuple
+                        _, _, final_text, after, sentence_audit, repair_instructions, traffic_light = best_tuple
             else:
+                ru_passes_cfg = int(cfg.get("ru_uk_max_passes", RU_UK_MAX_PASSES))
                 for should_rewrite, chunk in chunks:
+                    if cancel_event is not None and cancel_event.is_set():
+                        _unload_model(client, MODEL_MULTI)
+                        _release_neural_detectors()
+                        return fail("cancelled", status_val="CANCELLED")
                     if not should_rewrite:
                         results.append(chunk)
                         orig_aligned.append(chunk)
@@ -2330,7 +2761,7 @@ def _polish_style_sync(
                         continue
 
                     out, chunk_score, passes, reason = _process_chunk_max(
-                        client, chunk, lang, progress_cb=progress_cb
+                        client, chunk, lang, max_passes=ru_passes_cfg, progress_cb=progress_cb
                     )
                     max_passes = max(max_passes, passes)
                     paragraphs = chunk.split("\n\n")
@@ -2344,14 +2775,14 @@ def _polish_style_sync(
                             orig_aligned.append(p)
                             if p_reason:
                                 kept.append({"starts": p[:60], "reason": p_reason})
-                    elif not reason and chunk_score > TARGET_AI_PCT:
+                    elif not reason and chunk_score > int(cfg.get("target_ai_pct_ru_uk", TARGET_AI_PCT)):
                         orig_paras = [p.strip() for p in chunk.split("\n\n") if p.strip()]
                         out_paras = [p.strip() for p in out.split("\n\n") if p.strip()]
                         fixed_paras: list[str] = []
                         for i, para in enumerate(out_paras):
                             if len(para.split()) >= 8:
                                 p_eval = _analyze_ai_score(para, lang)
-                                if p_eval["score_pct"] > TARGET_AI_PCT:
+                                if p_eval["score_pct"] > int(cfg.get("target_ai_pct_ru_uk", TARGET_AI_PCT)):
                                     src_p = orig_paras[i] if i < len(orig_paras) else para
                                     winner, _, t_runs = _tournament_polish_paragraph(
                                         client, src_p, para, lang, candidates=4
@@ -2371,6 +2802,8 @@ def _polish_style_sync(
                 _unload_model(client, MODEL_MULTI)
                 final_text = "\n\n".join(results).strip()
                 after = _analyze_ai_score(final_text, lang, use_neural=True, fast_en_only=False)
+                sentence_audit = _build_sentence_audit(final_text, lang, after, cfg, score_loaded_neural=True)
+                traffic_light, repair_instructions = _evaluate_traffic_light(final_text, lang, after, sentence_audit, cfg)
     except httpx.HTTPStatusError as exc:
         _release_neural_detectors()
         return fail(f"Ollama HTTP {exc.response.status_code}: {exc.response.text[:300]}")
@@ -2421,12 +2854,15 @@ def _polish_style_sync(
     if lang == "en":
         all_units_done = bool(after.pop("_all_units_done", False))
         short_en_final = _is_short_en(final_text)
+        if not sentence_audit:
+            sentence_audit = _build_sentence_audit(final_text, "en", after, cfg, score_loaded_neural=False)
+            traffic_light, repair_instructions = _evaluate_traffic_light(final_text, "en", after, sentence_audit, cfg)
         all_green_final = _en_is_all_green(after, short_en=short_en_final)
         if not all_green_final and all_units_done and not short_en_final:
             all_green_final = (
-                (after.get("raid_mage_ai_pct") or 0) <= 15
-                and (after.get("roberta_ai_pct") or 0) <= 25
-                and (after.get("desklib_ai_pct") or 0) <= 25
+                (after.get("raid_mage_ai_pct") or 0) <= int(cfg.get("target_raid_mage_pct", 15))
+                and (after.get("roberta_ai_pct") or 0) <= int(cfg.get("target_roberta_pct", 25))
+                and (after.get("desklib_ai_pct") or 0) <= max(25, int(cfg.get("target_desklib_pct", EN_TARGET_DESKLIB)))
             )
         rhythm_ok, cv, avg_w, max_w, n_sents = _en_rhythm_ok(final_text, max_passes, 3)
         if all_green_final:
@@ -2437,8 +2873,8 @@ def _polish_style_sync(
             )
         desk = after.get("desklib_ai_pct") or 0
         notes = list(after["issues"])
-        if not short_en_final and not all_green_final and desk > EN_TARGET_DESKLIB:
-            notes.append(f"Desklib DeBERTa выше порога надёжности ({desk}% > {EN_TARGET_DESKLIB}%)")
+        if not short_en_final and not all_green_final and desk > int(cfg.get("target_desklib_pct", EN_TARGET_DESKLIB)):
+            notes.append(f"Desklib DeBERTa выше порога надёжности ({desk}% > {cfg.get('target_desklib_pct', EN_TARGET_DESKLIB)}%)")
         if n_sents >= 3 and len(final_text.split()) >= 40 and cv < (0.25 if all_green_final else 0.30):
             notes.append(f"ритм предложений слишком ровный (CV={cv:.2f})")
         if not all_green_final and avg_w > (
@@ -2447,14 +2883,23 @@ def _polish_style_sync(
             notes.append(f"предложения слишком длинные в среднем ({avg_w:.1f} слов)")
         if max_w > (48 if all_green_final else EN_TARGET_MAX_W):
             notes.append(f"есть слишком длинное предложение ({max_w} слов)")
+        strict_ok = (traffic_light == "green") if (
+            bool(cfg.get("strict_paraphrase_gate", True))
+            and not short_en_final
+            and any(after.get(k) is not None for k in ("mage_ai_pct", "radar_paraphrase_pct", "modernbert_ai_pct"))
+        ) else True
         status = (
             "READY"
-            if (not kept and all_green_final and rhythm_ok)
+            if (not kept and all_green_final and rhythm_ok and strict_ok)
             else "NEEDS_REVIEW"
         )
+        if status == "READY":
+            traffic_light = "green"
         after["issues"] = notes
     else:
-        status = "READY" if (after["score_pct"] <= TARGET_AI_PCT and not kept) else "NEEDS_REVIEW"
+        status = "READY" if (after["score_pct"] <= int(cfg.get("target_ai_pct_ru_uk", TARGET_AI_PCT)) and not kept) else "NEEDS_REVIEW"
+        if status == "READY":
+            traffic_light = "green"
 
     # Always free PyTorch detector weights before returning so the idle MCP process stays lightweight.
     _release_neural_detectors()
@@ -2467,6 +2912,12 @@ def _polish_style_sync(
         "paragraph_scores": para_scores,
         "detector_notes": after["issues"],
         "flagged_sentences": after.get("flagged_sentences", []),
+        "sentence_audit": sentence_audit,
+        "all_detectors": _all_detectors_dict(after),
+        "traffic_light": traffic_light,
+        "repair_instructions": repair_instructions,
+        "profile_used": profile,
+        "synced": synced,
         "kept_original": kept,
         "status": status,
     }

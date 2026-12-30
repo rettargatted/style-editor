@@ -21,10 +21,11 @@ Whenever I ask you to write, rewrite, edit, or prepare finished prose (an essay,
      - No trailing "-ing" commentary clauses ("..., marking a pivotal moment").
    - Open with concrete facts. Never add unnecessary bridge paragraphs or generic "Problem -> Solution -> Benefit" endings.
 
-2. Automatic `polish_style` pass:
+2. Automatic `polish_style` pass + **autonomous self-fix loop**:
    - Call `polish_style(text, language="auto")` immediately without asking for confirmation.
-   - Any text length and prose bullet lists are processed locally via a **Batched Hot-Ollama Wave Engine** (up to 6 EN waves × 2 trajectories = 12, or 20 RU/UK passes) with fact/number guards and calibrated offline neural detectors (`HF_HUB_OFFLINE=1`; skips 7.5s `Desklib` load on `< 80`-word EN fragments, uses a 3-round fast path on short bullets, and exits early once the full document passes green). It loops across waves automatically until `READY`.
-   - If the first call returns `status == "NEEDS_REVIEW"` and `detector_notes` has no `ОШИБКА:` line, silently call `polish_style` once more and keep the cleaner, lower-risk output (never loop endlessly).
+   - Any text length is processed locally via a **Batched Hot-Ollama Wave Engine** (unified multi-block chunking, 6 EN waves × 2 trajectories = 12, or 20 RU/UK passes) followed by the **built-in 7-detector GPTZero-twin gate** (`Desklib`, `RAID+MAGE`, `RoBERTa`, `ModernBERT-8K`, `MAGE Longformer`, `RADAR-Vicuna-7B`, `XLM-RoBERTa`) and automatic yellow/red repair waves.
+   - **If `traffic_light != "green"` or `status != "READY"`** (and `detector_notes` has no `ОШИБКА:` line), do **NOT** return the yellow/red draft to the user! Read `sentence_audit` and `repair_instructions`, rewrite ONLY the flagged weak spots naturally (preserving every number/fact), and call `polish_style` again until `traffic_light == "green"` and `status == "READY"` (max 2 assistant repair turns to avoid infinite loops).
+   - Settings (synced or separate for Chat UI vs MCP AI) live in `~/.style-editor/config.json` and can be tuned visually via `ui.py`.
 
 3. Output rules:
    - Do NOT re-smooth or paraphrase sentences after `polish_style` (that restores AI phrasing). Fix only obvious typos, capitalization, a dropped `%`, or a distorted number/fact.
@@ -44,9 +45,10 @@ Whenever I ask you to write, rewrite, edit, or prepare finished prose (an essay,
    - Пиши прямо, ясно и по делу — без сленга, многоточий, восклицаний, добавленных риторических вопросов и канцелярита (`inquiries`, `commence`, `utilize`, `endeavor`, `furthermore`, `moreover`).
    - Избегай AI-штампов: списков ровно из 3 элементов («A, B и C»), конструкций «не просто…, а…», пафосных метафор, фантомных экспертов («исследования показывают»), рекламных штампов (`seamless`, `cutting-edge`, `game-changer`), слов-маркеров (`delve`, `leverage`, `foster`, `underscore`, `pivotal`, `tapestry`) и оценочных причастных хвостов.
 
-2. Автоматический вызов `polish_style(text, language="auto")`:
-   - Вызывай инструмент сразу, без вопросов и подтверждений. Сервер сам обрабатывает текст любой длины (включая пункты списков с прозой) с защитой цифр, фактов и 7 оффлайн-нейродетекторами.
-   - Если первый вызов вернул `status == "NEEDS_REVIEW"` и в `detector_notes` нет `ОШИБКА:`, молча повтори вызов ровно 1 раз и выбери более чистый вариант.
+2. Автоматический вызов `polish_style(text, language="auto")` + **самоисправление жёлтых**:
+   - Вызывай инструмент сразу, без вопросов. Сервер проверяет текст всеми **7 встроенными оффлайн-детекторами** (включая `MAGE Longformer` и `RADAR-Vicuna-7B` — локальный аналог GPTZero 5.0b) и сам дочинивает жёлтые/красные места.
+   - **Если `traffic_light != "green"` или `status != "READY"`** (и в `detector_notes` нет `ОШИБКА:`), **НЕ отдавай** жёлтый/красный текст человеку! Прочитай `sentence_audit` и `repair_instructions`, аккуратно перепиши помеченные предложения без потери фактов/цифр и снова вызови `polish_style`, пока не получишь `green` / `READY` (до 2 итераций ремонта от ассистента).
+   - Настройки (общие или раздельные для чата и MCP) хранятся в `~/.style-editor/config.json` и редактируются в `ui.py`.
 
 3. Что вернуть:
    - НЕ сглаживай предложения после `polish_style` (иначе вернёшь AI-почерк). Правь только явную опечатку, регистр, потерянный `%` или искажённое число.
