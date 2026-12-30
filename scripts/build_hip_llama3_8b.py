@@ -4,9 +4,10 @@ Disk-safe streaming shard-by-shard LoRA merger for Ollama:
   NousResearch/Meta-Llama-3-8B (ungated mirror of meta-llama/Meta-Llama-3-8B)
 + YixuanEvenXu/Llama-3-8B-HIP-adapter (CMU HIP, arXiv:2605.19516, r=128, alpha=128)
 
-Downloads directly to a temp directory via curl -fL (zero Hugging Face cache duplication),
-deletes each raw shard BEFORE writing the merged shard, imports into Ollama with
-quantization (int8 or int4), cleans up all temporary files, and runs a smoke test.
+Downloads directly to a temp directory via httpx streaming (zero Hugging Face cache duplication
+and no external curl dependency on Windows/Linux/macOS), deletes each raw shard BEFORE writing
+the merged shard, imports into Ollama with quantization (int8 or int4), cleans up all temporary
+files, and runs a smoke test.
 """
 from __future__ import annotations
 
@@ -49,15 +50,40 @@ def free_gb(path: Path) -> float:
     return shutil.disk_usage(path).free / (1024**3)
 
 
-def download(url: str, dst: Path) -> None:
-    t0 = time.time()
-    print(f"Downloading {dst.name} ...", flush=True)
-    subprocess.run(
-        ["curl", "-fL", "--retry", "3", "--retry-delay", "2", "-sS", "-o", str(dst), url],
-        check=True,
-    )
-    sz = dst.stat().st_size
-    print(f"  OK {dst.name}: {sz / 1e9:.2f} GB in {time.time() - t0:.1f}s", flush=True)
+def _configure_stdio_utf8() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+
+def download(url: str, dst: Path, retries: int = 3) -> None:
+    timeout = httpx.Timeout(30.0, read=120.0)
+    last_exc: Exception | None = None
+    for attempt in range(1, retries + 1):
+        t0 = time.time()
+        print(f"Downloading {dst.name} (attempt {attempt}/{retries}) ...", flush=True)
+        try:
+            with httpx.Client(follow_redirects=True, timeout=timeout) as client:
+                with client.stream("GET", url) as resp:
+                    resp.raise_for_status()
+                    with dst.open("wb") as fh:
+                        for chunk in resp.iter_bytes(chunk_size=8 * 1024 * 1024):
+                            if chunk:
+                                fh.write(chunk)
+            sz = dst.stat().st_size
+            print(f"  OK {dst.name}: {sz / 1e9:.2f} GB in {time.time() - t0:.1f}s", flush=True)
+            return
+        except Exception as exc:
+            last_exc = exc
+            dst.unlink(missing_ok=True)
+            print(f"  WARN {dst.name} failed: {exc}", flush=True)
+            if attempt < retries:
+                time.sleep(2 * attempt)
+    assert last_exc is not None
+    raise last_exc
 
 
 def main() -> None:
@@ -149,7 +175,9 @@ def main() -> None:
             raise RuntimeError(f"Expected 224 merged tensors, got {len(applied_keys)} (missing={sorted(missing)[:5]})")
 
         print(f"\nMERGE COMPLETE ({time.time() - t_all:.1f}s). Importing into Ollama as '{args.model_name}' (-q {args.quant}) ...", flush=True)
-        modelfile.write_text(f"FROM {merged_dir}\n", encoding="utf-8")
+        merged_str = merged_dir.as_posix()
+        from_line = f'FROM "{merged_str}"\n' if " " in merged_str else f"FROM {merged_str}\n"
+        modelfile.write_text(from_line, encoding="utf-8")
         subprocess.run(
             ["ollama", "create", args.model_name, "-f", str(modelfile), "-q", args.quant],
             check=True,
@@ -186,4 +214,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    _configure_stdio_utf8()
     main()

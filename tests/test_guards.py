@@ -558,5 +558,23 @@ class TestBlockSplittingRhythmAndRAM(unittest.TestCase):
             self.assertIsNone(getattr(server, attr), f"{attr} was not cleared")
 
 
+class TestCrossPlatformSupport(unittest.TestCase):
+    def test_build_script_uses_httpx_not_curl(self) -> None:
+        src = (ROOT / "scripts" / "build_hip_llama3_8b.py").read_text(encoding="utf-8")
+        self.assertIn("httpx.Client", src)
+        self.assertIn('.stream("GET"', src)
+        self.assertNotIn('["curl"', src)
+        self.assertIn("merged_dir.as_posix()", src)
+
+    def test_windows_installer_present_and_clean(self) -> None:
+        ps1_path = ROOT / "scripts" / "install.ps1"
+        self.assertTrue(ps1_path.is_file(), "scripts/install.ps1 missing")
+        ps1 = ps1_path.read_text(encoding="utf-8")
+        self.assertIn(r"Scripts\python.exe", ps1)
+        self.assertIn("HF_HUB_DISABLE_XET", ps1)
+        self.assertIn("HF_HUB_OFFLINE", ps1)
+        self.assertNotIn(".venv/bin/python", ps1)
+
+
 if __name__ == "__main__":
     unittest.main()

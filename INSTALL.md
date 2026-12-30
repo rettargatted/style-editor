@@ -23,17 +23,27 @@ This page is for the AI assistant that was asked by a person to install `style-e
 
 Run one shell command to inspect the host:
 
+**macOS / Linux (Bash):**
 ```bash
 uname -a
 python3 --version
-command -v git curl ollama || true
+command -v git ollama || true
 df -h "$HOME"
 curl -sf http://127.0.0.1:11434/api/tags | head -c 200 || echo "OLLAMA_NOT_RUNNING"
+```
+
+**Windows (PowerShell):**
+```powershell
+python --version
+Get-Command git, ollama -ErrorAction SilentlyContinue
+Get-PSDrive -PSProvider FileSystem | Select-Object Name, @{N='FreeGB';E={[math]::Round($_.Free/1GB,1)}}
+try { Invoke-RestMethod http://127.0.0.1:11434/api/tags -TimeoutSec 5 | ConvertTo-Json -Depth 2 } catch { "OLLAMA_NOT_RUNNING" }
 ```
 
 Check total RAM:
 - macOS: `sysctl -n hw.memsize` (divide by `1073741824` for GiB).
 - Linux: `free -g`.
+- Windows (PowerShell): `[math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory/1GB,1)`.
 
 Decision rules:
 1. If `python3` is missing or older than **3.11**: stop and tell the person to install Python 3.11+ (e.g., `brew install python@3.12` on macOS or their OS package manager). Install it only after their approval.
@@ -48,14 +58,10 @@ Decision rules:
 
 ## Step 3. Clone and build locally
 
-If you are not already inside a clone of this repository:
+- **macOS / Linux:** `git clone https://github.com/rettargatted/style-editor.git ~/style-editor && cd ~/style-editor` (or run `./scripts/install.sh --quant "$QUANT"`).
+- **Windows (PowerShell):** `git clone https://github.com/rettargatted/style-editor.git "$env:USERPROFILE\style-editor"; cd "$env:USERPROFILE\style-editor"` (or run `.\scripts\install.ps1 -Quant $Quant`).
 
-```bash
-git clone https://github.com/rettargatted/style-editor.git ~/style-editor
-cd ~/style-editor
-```
-
-Set `REPO_DIR="$(pwd)"`. Then install dependencies and models:
+Use `$REPO_DIR/.venv/bin/python` on macOS/Linux or `$RepoDir\.venv\Scripts\python.exe` on Windows. Then install dependencies and models (the build script streams via pure-Python `httpx`, no `curl` required):
 
 ```bash
 python3 -m venv "$REPO_DIR/.venv"
@@ -111,8 +117,10 @@ Identify the AI program you are running inside and ask the person for confirmati
    - Installed models and quantization (`int8` or `int4`).
    - Detector status (`7/7 READY`) and unit test result.
    - Standalone launch commands:
-     - Web Chat UI: `"$REPO_DIR/.venv/bin/python" "$REPO_DIR/ui.py" --open`
-     - Terminal Chat: `"$REPO_DIR/.venv/bin/python" "$REPO_DIR/cli.py"`
+     - macOS / Linux Web Chat UI: `"$REPO_DIR/.venv/bin/python" "$REPO_DIR/ui.py" --open`
+     - macOS / Linux Terminal Chat: `"$REPO_DIR/.venv/bin/python" "$REPO_DIR/cli.py"`
+     - Windows Web Chat UI: `& "$RepoDir\.venv\Scripts\python.exe" "$RepoDir\ui.py" --open`
+     - Windows Terminal Chat: `& "$RepoDir\.venv\Scripts\python.exe" "$RepoDir\cli.py"`
    - Client MCP connection status and reminder to restart the AI client and keep Ollama running.
 
 ## Without access to the computer

@@ -23,6 +23,7 @@
 
 <p align="center">
 <a href="https://github.com/rettargatted/style-editor/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/rettargatted/style-editor/test.yml?branch=main&style=flat-square&label=tests" alt="Статус тестов CI"></a>
+<a href="#совместимость-и-железо"><img src="https://img.shields.io/badge/platforms-macOS_%C2%B7_Windows_%C2%B7_Linux-1c211f?style=flat-square" alt="Платформы: macOS, Windows, Linux"></a>
 <a href="#как-это-работает"><img src="https://img.shields.io/badge/languages-EN_%C2%B7_RU_%C2%B7_UK-1f7a5c?style=flat-square" alt="Языки: EN, RU, UK"></a>
 <a href="#семь-оффлайн-детекторов"><img src="https://img.shields.io/badge/offline_detectors-7-1c211f?style=flat-square" alt="7 оффлайн-нейродетекторов"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-1c211f?style=flat-square" alt="Лицензия MIT"></a>
@@ -36,15 +37,17 @@
 
 1. **Отдельно (без AI-ассистента)** — вставляйте любой текст прямо в локальный веб-чат или терминал:
    ```bash
-   # Локальный веб-чат (http://127.0.0.1:7860) — кнопка копирования, загрузка .txt/.md, прогресс и 7 детекторов
+   # macOS / Linux
    .venv/bin/python ui.py --open
-
-   # Интерактивный чат в терминале (вставьте текст + пустая строка)
    .venv/bin/python cli.py
-
-   # Обработка файла или пайпа
    .venv/bin/python cli.py -f draft.md -o clean.md
    cat draft.txt | .venv/bin/python cli.py --lang auto
+   ```
+   ```powershell
+   # Windows (PowerShell)
+   .venv\Scripts\python.exe ui.py --open
+   .venv\Scripts\python.exe cli.py
+   .venv\Scripts\python.exe cli.py -f draft.md -o clean.md
    ```
 2. **Автоматически внутри ЛЮБОЙ AI (MCP)** — подключите `server.py` один раз и вставьте [AI_INSTRUCTIONS.md](AI_INSTRUCTIONS.md), чтобы Claude Code, Claude Desktop, Cursor, Codex CLI, Gemini CLI, Antigravity, VS Code Copilot, Windsurf, Cline, Roo Code или OpenCode сами прогоняли каждый текст без вопросов. Конфиги для всех программ: **[docs/CLIENTS.md](docs/CLIENTS.md)**.
 
@@ -104,7 +107,7 @@
 
 ## Ручная установка
 
-Требования: **Python 3.11+**, `curl` и запущенная [Ollama](https://ollama.com/download).
+Требования: **Python 3.11+** и запущенная [Ollama](https://ollama.com/download) (работает на **macOS**, **Windows 10/11** и **Linux** — `curl` больше не нужен).
 
 <details>
 <summary><b>Установка одной командой (macOS / Linux)</b></summary>
@@ -119,6 +122,22 @@ cd ~/style-editor
 - `./scripts/install.sh --quant int4` — для машин с 8–12 ГБ RAM.
 - `./scripts/install.sh --skip-ru-uk` — пропустить RU/UK-модель (8.5 ГБ), если нужен только английский.
 - `./scripts/install.sh --force` — пересобрать модели принудительно.
+
+</details>
+
+<details>
+<summary><b>Установка одной командой (Windows PowerShell)</b></summary>
+
+```powershell
+git clone https://github.com/rettargatted/style-editor.git "$env:USERPROFILE\style-editor"
+cd "$env:USERPROFILE\style-editor"
+.\scripts\install.ps1
+```
+
+Полезные флаги:
+- `.\scripts\install.ps1 -Quant int4` — для машин с 8–12 ГБ RAM.
+- `.\scripts\install.ps1 -SkipRuUk` — пропустить RU/UK-модель (8.5 ГБ), если нужен только английский.
+- `.\scripts\install.ps1 -Force` — пересобрать модели принудительно.
 
 </details>
 
@@ -207,8 +226,9 @@ HF_HUB_OFFLINE=1 .venv/bin/python scripts/verify.py --quick
 | Платформа / клиент | Статус | Рекомендуемая конфигурация |
 |---|---|---|
 | macOS Apple Silicon (16 ГБ+ RAM) | **проверено** | `--quant int8`, ~27 ГБ свободно (полная) / ~22 ГБ (только EN) |
-| macOS / Linux (12 ГБ RAM) | поддерживается | `--quant int4`, ~24 ГБ свободно (полная) / ~19 ГБ (только EN) |
-| Linux + NVIDIA GPU | поддерживается | `--quant int8` через Ollama |
+| Windows 10/11 (PowerShell, NVIDIA CUDA или CPU) | **поддерживается (CI проверен)** | `.\scripts\install.ps1` (`-Quant int8` для 16 ГБ+, `-Quant int4` для 8–12 ГБ) |
+| Linux (x86_64 / ARM64, NVIDIA CUDA или CPU) | **поддерживается (CI проверен)** | `./scripts/install.sh` (`--quant int8` / `int4`), автоочистка VRAM CUDA |
+| macOS / Linux / Windows (8–12 ГБ RAM) | поддерживается | `--quant int4` / `-Quant int4`, ~24 ГБ свободно (полная) / ~19 ГБ (только EN) |
 | Отдельный веб-чат (`ui.py`) и CLI (`cli.py`) | **проверено** | Без лишних пакетов, `127.0.0.1:7860`, чат + файлы/пайпы |
 | Claude Code | **проверено** | Глобальный stdio MCP + `MCP_TOOL_TIMEOUT=1800000` |
 | Claude Desktop | поддерживается | `claude_desktop_config.json` + прогресс-сигналы |
@@ -236,8 +256,8 @@ HF_HUB_OFFLINE=1 .venv/bin/python scripts/verify.py --quick
 <details>
 <summary><b>Как быстро работает?</b></summary>
 
-- Короткие тексты (1–2 фразы): проходят полную гуманизацию без пропуска — обычно **30–120 с** (EN) или **15–60 с** (RU/UK).
-- Полный прогон EN на Apple M4 (16 ГБ): обычно **3–18 минут** в зависимости от числа траекторий до зелёного результата всех 6 детекторов.
+- Короткие тексты (1–2 фразы): проходят полную гуманизацию без пропуска — обычно **50–60 с** (EN) или **40–60 с** (RU/UK) на Apple M4.
+- Среднее EN-эссе (~120–170 слов) на Apple M4 (16 ГБ): обычно **3–6 минут** с единым связным чанком и горячими волнами Ollama (~`10–12 ток/с`). На NVIDIA GPU (Windows / Linux) — заметно быстрее.
 - Полный прогон RU/UK: обычно **1–6 минут** в зависимости от длины и турнира абзацев.
 - Для очень длинных многостраничных текстов поднимите `MCP_TOOL_TIMEOUT` до `1800000`–`3600000` мс (30–60 минут).
 

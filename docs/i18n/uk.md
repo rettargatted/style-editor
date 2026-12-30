@@ -23,6 +23,7 @@
 
 <p align="center">
 <a href="https://github.com/rettargatted/style-editor/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/rettargatted/style-editor/test.yml?branch=main&style=flat-square&label=tests" alt="Статус тестів CI"></a>
+<a href="#сумісність-і-залізо"><img src="https://img.shields.io/badge/platforms-macOS_%C2%B7_Windows_%C2%B7_Linux-1c211f?style=flat-square" alt="Платформи: macOS, Windows, Linux"></a>
 <a href="#як-це-працює"><img src="https://img.shields.io/badge/languages-EN_%C2%B7_RU_%C2%B7_UK-1f7a5c?style=flat-square" alt="Мови: EN, RU, UK"></a>
 <a href="#сім-офлайн-детекторів"><img src="https://img.shields.io/badge/offline_detectors-7-1c211f?style=flat-square" alt="7 офлайн-нейродетекторів"></a>
 <a href="../../LICENSE"><img src="https://img.shields.io/badge/licence-MIT-1c211f?style=flat-square" alt="Ліцензія MIT"></a>
@@ -36,9 +37,16 @@
 
 1. **Окремо (без AI-асистента)** — вставляйте будь-який текст у локальний веб-чат або термінал:
    ```bash
-   .venv/bin/python ui.py --open      # локальний веб-чат http://127.0.0.1:7860
-   .venv/bin/python cli.py            # інтерактивний чат у терміналі
+   # macOS / Linux
+   .venv/bin/python ui.py --open
+   .venv/bin/python cli.py
    .venv/bin/python cli.py -f draft.md -o clean.md
+   ```
+   ```powershell
+   # Windows (PowerShell)
+   .venv\Scripts\python.exe ui.py --open
+   .venv\Scripts\python.exe cli.py
+   .venv\Scripts\python.exe cli.py -f draft.md -o clean.md
    ```
 2. **Автоматично всередині БУДЬ-ЯКОГО ШІ (MCP)** — підключіть `server.py` один раз і додайте [AI_INSTRUCTIONS.md](../../AI_INSTRUCTIONS.md) для Claude Code, Claude Desktop, Cursor, Codex CLI, Gemini CLI, Antigravity, VS Code Copilot, Windsurf, Cline, Roo Code або OpenCode. Усі конфіги: **[docs/CLIENTS.md](../../docs/CLIENTS.md)**.
 
@@ -98,7 +106,7 @@
 
 ## Ручне встановлення
 
-Вимоги: **Python 3.11+**, `curl` і запущена [Ollama](https://ollama.com/download).
+Вимоги: **Python 3.11+** і запущена [Ollama](https://ollama.com/download) (працює на **macOS**, **Windows 10/11** і **Linux** — `curl` не потрібен).
 
 <details>
 <summary><b>Встановлення однією командою (macOS / Linux)</b></summary>
@@ -113,6 +121,22 @@ cd ~/style-editor
 - `./scripts/install.sh --quant int4` — для машин із 8–12 ГБ RAM.
 - `./scripts/install.sh --skip-ru-uk` — пропустити RU/UK-модель (8.5 ГБ), якщо потрібна лише англійська.
 - `./scripts/install.sh --force` — примусово перезібрати моделі.
+
+</details>
+
+<details>
+<summary><b>Встановлення однією командою (Windows PowerShell)</b></summary>
+
+```powershell
+git clone https://github.com/rettargatted/style-editor.git "$env:USERPROFILE\style-editor"
+cd "$env:USERPROFILE\style-editor"
+.\scripts\install.ps1
+```
+
+Корисні прапорці:
+- `.\scripts\install.ps1 -Quant int4` — для машин із 8–12 ГБ RAM.
+- `.\scripts\install.ps1 -SkipRuUk` — пропустити RU/UK-модель (8.5 ГБ), якщо потрібна лише англійська.
+- `.\scripts\install.ps1 -Force` — примусово перезібрати моделі.
 
 </details>
 
@@ -183,8 +207,9 @@ HF_HUB_OFFLINE=1 .venv/bin/python scripts/verify.py --quick
 | Платформа / клієнт | Статус | Рекомендована конфігурація |
 |---|---|---|
 | macOS Apple Silicon (16 ГБ+ RAM) | **перевірено** | `--quant int8`, ~27 ГБ вільно (повна) / ~22 ГБ (лише EN) |
-| macOS / Linux (12 ГБ RAM) | підтримується | `--quant int4`, ~24 ГБ вільно (повна) / ~19 ГБ (лише EN) |
-| Linux + NVIDIA GPU | підтримується | `--quant int8` через Ollama |
+| Windows 10/11 (PowerShell, NVIDIA CUDA або CPU) | **підтримується (CI перевірено)** | `.\scripts\install.ps1` (`-Quant int8` / `int4`) |
+| Linux (x86_64 / ARM64, NVIDIA CUDA або CPU) | **підтримується (CI перевірено)** | `./scripts/install.sh` (`--quant int8` / `int4`), автоочищення VRAM CUDA |
+| macOS / Linux / Windows (8–12 ГБ RAM) | підтримується | `--quant int4` / `-Quant int4`, ~24 ГБ вільно (повна) / ~19 ГБ (лише EN) |
 | Окремий веб-чат (`ui.py`) та CLI (`cli.py`) | **перевірено** | Без зайвих пакетів, `127.0.0.1:7860` |
 | Claude Code | **перевірено** | Глобальний stdio MCP + `MCP_TOOL_TIMEOUT=1800000` |
 | Claude Desktop | підтримується | `claude_desktop_config.json` + прогрес-сигнали |

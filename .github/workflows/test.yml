@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04]
+        os: [ubuntu-latest, macos-latest, windows-latest]
         python: ["3.11", "3.12"]
     runs-on: ${{ matrix.os }}
     steps:
@@ -26,12 +26,26 @@ jobs:
       - name: Syntax check Python files
         run: python -m py_compile server.py ui.py cli.py scripts/build_hip_llama3_8b.py scripts/download_detectors.py scripts/verify.py tests/test_guards.py tests/test_ui_and_cli.py assets/src/render_assets.py
       - name: Syntax check shell installer
+        if: runner.os != 'Windows'
         run: bash -n scripts/install.sh
+      - name: Syntax check PowerShell installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("scripts/install.ps1", [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.ToString() }
+            exit 1
+          }
+          Write-Host "PowerShell installer syntax OK."
       - name: Run offline unit tests
         env:
           HF_HUB_OFFLINE: "1"
         run: python -m unittest discover -s tests -v
       - name: Privacy leak check
+        if: runner.os != 'Windows'
         run: |
           if grep -rnEi "yaroslav|yarfolr|/Users/|ghp_|github_pat_" --exclude-dir=.git --exclude-dir=__pycache__ --exclude="*.png" --exclude="test.yml" .; then
             echo "ERROR: Personal data or token pattern found!"

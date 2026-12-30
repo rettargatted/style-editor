@@ -1,6 +1,11 @@
 # Connecting `style-editor` to Any AI Client
 
-Replace `/path/to/style-editor` with the absolute path where you cloned this repository (for example, `~/style-editor` expanded to its full path).
+Replace `/path/to/style-editor` with the absolute path where you cloned this repository.
+
+| OS | Python executable inside `.venv` | Example MCP JSON paths |
+|---|---|---|
+| macOS / Linux | `/path/to/style-editor/.venv/bin/python` | `"/home/you/style-editor/.venv/bin/python"` |
+| Windows | `C:\path\to\style-editor\.venv\Scripts\python.exe` | `"C:\\Users\\you\\style-editor\\.venv\\Scripts\\python.exe"` |
 
 For the auto-humanization prompt block referenced below, copy either the English or Russian block from [AI_INSTRUCTIONS.md](../AI_INSTRUCTIONS.md).
 
@@ -8,17 +13,28 @@ For the auto-humanization prompt block referenced below, copy either the English
 
 ## Standalone (No AI Assistant Needed)
 
-- **Local Web Chat UI:**
+- **Local Web Chat UI (`http://127.0.0.1:7860`):**
   ```bash
+  # macOS / Linux
   /path/to/style-editor/.venv/bin/python /path/to/style-editor/ui.py --open
   ```
-  Opens `http://127.0.0.1:7860` — paste drafts, pick `Auto / EN / RU / UK`, load `.txt`/`.md`, run AI-score checks, and copy finished output with one click.
+  ```powershell
+  # Windows (PowerShell)
+  & "$env:USERPROFILE\style-editor\.venv\Scripts\python.exe" "$env:USERPROFILE\style-editor\ui.py" --open
+  ```
+  Paste drafts, pick `Auto / EN / RU / UK`, load `.txt`/`.md`, run AI-score checks, and copy finished output with one click.
 
 - **Terminal Interactive Chat & CLI:**
   ```bash
+  # macOS / Linux
   /path/to/style-editor/.venv/bin/python /path/to/style-editor/cli.py
   /path/to/style-editor/.venv/bin/python /path/to/style-editor/cli.py -f draft.md -o clean.md
   cat draft.txt | /path/to/style-editor/.venv/bin/python /path/to/style-editor/cli.py --lang auto
+  ```
+  ```powershell
+  # Windows (PowerShell)
+  & "$env:USERPROFILE\style-editor\.venv\Scripts\python.exe" "$env:USERPROFILE\style-editor\cli.py"
+  & "$env:USERPROFILE\style-editor\.venv\Scripts\python.exe" "$env:USERPROFILE\style-editor\cli.py" -f draft.md -o clean.md
   ```
 
 ---

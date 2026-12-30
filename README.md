@@ -23,6 +23,7 @@ A web chat cannot install local models. In a web chat, the same message applies 
 
 <p align="center">
 <a href="https://github.com/rettargatted/style-editor/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/rettargatted/style-editor/test.yml?branch=main&style=flat-square&label=tests" alt="CI test status"></a>
+<a href="#compatibility-and-hardware"><img src="https://img.shields.io/badge/platforms-macOS_%C2%B7_Windows_%C2%B7_Linux-1c211f?style=flat-square" alt="Platforms: macOS, Windows, Linux"></a>
 <a href="#how-it-works"><img src="https://img.shields.io/badge/languages-EN_%C2%B7_RU_%C2%B7_UK-1f7a5c?style=flat-square" alt="Languages: EN, RU, UK"></a>
 <a href="#seven-offline-detectors"><img src="https://img.shields.io/badge/offline_detectors-7-1c211f?style=flat-square" alt="7 offline neural detectors"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-1c211f?style=flat-square" alt="MIT licence"></a>
@@ -36,15 +37,17 @@ A web chat cannot install local models. In a web chat, the same message applies 
 
 1. **Standalone (no AI client needed)** — paste any draft directly into the local Web Chat UI or Terminal CLI:
    ```bash
-   # Local Web Chat UI (http://127.0.0.1:7860) — copy buttons, .txt/.md upload, live progress, 7-detector audit
+   # macOS / Linux
    .venv/bin/python ui.py --open
-
-   # Interactive Terminal Chat (paste text, blank line to humanize)
    .venv/bin/python cli.py
-
-   # One-shot / file / pipe automation
    .venv/bin/python cli.py -f draft.md -o clean.md
    cat draft.txt | .venv/bin/python cli.py --lang auto
+   ```
+   ```powershell
+   # Windows (PowerShell)
+   .venv\Scripts\python.exe ui.py --open
+   .venv\Scripts\python.exe cli.py
+   .venv\Scripts\python.exe cli.py -f draft.md -o clean.md
    ```
 2. **Automated inside ANY AI assistant (MCP)** — connect `server.py` once and paste [AI_INSTRUCTIONS.md](AI_INSTRUCTIONS.md) so Claude Code, Claude Desktop, Cursor, Codex CLI, Gemini CLI, Antigravity, VS Code Copilot, Windsurf, Cline, Roo Code, or OpenCode runs every draft through `style-editor` automatically without asking. Full configs: **[docs/CLIENTS.md](docs/CLIENTS.md)**.
 
@@ -104,7 +107,7 @@ Downloaded once to `~/.cache/huggingface/hub` and loaded strictly offline (`HF_H
 
 ## Manual installation
 
-Open the option that fits your setup. Requirement: **Python 3.11+**, `curl`, and running [Ollama](https://ollama.com/download).
+Open the option that fits your setup. Requirement: **Python 3.11+** and running [Ollama](https://ollama.com/download) (works on **macOS**, **Windows 10/11**, and **Linux** — no `curl` needed).
 
 <details>
 <summary><b>One-command installer (macOS / Linux)</b></summary>
@@ -119,6 +122,22 @@ Useful flags:
 - `./scripts/install.sh --quant int4` — for 8–12 GB RAM machines.
 - `./scripts/install.sh --skip-ru-uk` — skip the 8.5 GB RU/UK model if you only write in English.
 - `./scripts/install.sh --force` — rebuild models even if already installed.
+
+</details>
+
+<details>
+<summary><b>One-command installer (Windows PowerShell)</b></summary>
+
+```powershell
+git clone https://github.com/rettargatted/style-editor.git "$env:USERPROFILE\style-editor"
+cd "$env:USERPROFILE\style-editor"
+.\scripts\install.ps1
+```
+
+Useful flags:
+- `.\scripts\install.ps1 -Quant int4` — for 8–12 GB RAM machines.
+- `.\scripts\install.ps1 -SkipRuUk` — skip the 8.5 GB RU/UK model if you only write in English.
+- `.\scripts\install.ps1 -Force` — rebuild models even if already installed.
 
 </details>
 
@@ -207,8 +226,9 @@ HF_HUB_OFFLINE=1 .venv/bin/python scripts/verify.py --quick
 | Platform / Client | Status | Recommended config |
 |---|---|---|
 | macOS Apple Silicon (16 GB+ RAM) | **verified** | `--quant int8`, ~27 GB free disk (full) / ~22 GB (EN only) |
-| macOS / Linux (12 GB RAM) | supported | `--quant int4`, ~24 GB free disk (full) / ~19 GB (EN only) |
-| Linux + NVIDIA GPU | supported | `--quant int8` via Ollama |
+| Windows 10/11 (PowerShell, NVIDIA CUDA or CPU) | **supported (CI verified)** | `.\scripts\install.ps1` (`-Quant int8` for 16 GB+ RAM, `-Quant int4` for 8–12 GB) |
+| Linux (x86_64 / ARM64, NVIDIA CUDA or CPU) | **supported (CI verified)** | `./scripts/install.sh` (`--quant int8` / `int4`), auto CUDA VRAM cleanup |
+| macOS / Linux / Windows (8–12 GB RAM) | supported | `--quant int4` / `-Quant int4`, ~24 GB free disk (full) / ~19 GB (EN only) |
 | Standalone Web Chat (`ui.py`) & CLI (`cli.py`) | **verified** | Zero extra packages, `127.0.0.1:7860`, interactive chat + file/pipe |
 | Claude Code | **verified** | Global stdio MCP + `MCP_TOOL_TIMEOUT=1800000` |
 | Claude Desktop | supported | `claude_desktop_config.json` + heartbeats |
@@ -236,8 +256,8 @@ Full breakdown of reads, writes, downloads, and removal: [SECURITY.md](SECURITY.
 <details>
 <summary><b>How fast is it?</b></summary>
 
-- Short 1–2 sentence texts: now fully humanized (no bypass) — typically **30–120 s** (EN) or **15–60 s** (RU/UK).
-- Full EN essay on Apple M4 (16 GB unified RAM): typically **3–18 minutes** depending on how many trajectories are needed for all 6 detectors to pass green.
+- Short 1–2 sentence texts: now fully humanized (no bypass) — typically **50–60 s** (EN) or **40–60 s** (RU/UK) on Apple M4.
+- Medium EN essay (~120–170 words) on Apple M4 (16 GB unified RAM): typically **3–6 minutes** with unified chunking and batched hot-Ollama waves (`~10–12 tok/s`). Much faster on NVIDIA GPUs (Windows / Linux).
 - Full RU/UK text: typically **1–6 minutes** depending on length and paragraph tournament passes.
 - For very long multi-page documents, raise `MCP_TOOL_TIMEOUT` to `1800000`–`3600000` ms (30–60 min).
 

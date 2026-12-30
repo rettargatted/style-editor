@@ -19,6 +19,12 @@ from typing import Literal
 import httpx
 from mcp.server.mcpserver import Context, MCPServer
 
+if hasattr(sys.stderr, "reconfigure"):
+    try:
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 logging.basicConfig(
     level=logging.INFO,
     stream=sys.stderr,
@@ -812,6 +818,8 @@ def _release_neural_detectors() -> None:
         import torch
         if hasattr(torch, "mps") and torch.backends.mps.is_available():
             torch.mps.empty_cache()
+        if hasattr(torch, "cuda") and torch.cuda.is_available():
+            torch.cuda.empty_cache()
     except Exception:
         pass
     log.info("Released cached neural detectors from RAM for Ollama.")
