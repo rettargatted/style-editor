@@ -2,7 +2,7 @@
 
 <h1 align="center">style-editor</h1>
 
-<p align="center"><b>100% локальный MCP-редактор для Claude Code, Claude Desktop и других MCP-клиентов: переписывает черновики ИИ на EN, RU и UK с защитой фактов и 7 оффлайн-нейродетекторами.</b></p>
+<p align="center"><b>100% локальный AI-хьюманайзер (EN / RU / UK): пользуйтесь отдельно через локальный веб-чат или терминал, либо подключите к ЛЮБОЙ AI (MCP), чтобы она автоматически отдавала готовый живой текст.</b></p>
 
 <p align="center" id="languages">
 <a href="README.md">English</a> · <a href="docs/i18n/uk.md">Українська</a> · <b>Русский</b>
@@ -10,16 +10,16 @@
 
 ## Установка
 
-**Одно сообщение вашему ИИ.** Скопируйте текст ниже и отправьте его вашему AI-помощнику (Claude Code, Cursor, Codex или Antigravity). Он проверит компьютер, локально соберёт модели, прогонит оффлайн-тесты и поможет подключить сервер.
+**Одно сообщение вашему ИИ.** Скопируйте текст ниже и отправьте его вашему AI-помощнику (Claude Code, Cursor, Codex CLI, Gemini CLI или Antigravity). Он проверит компьютер, локально соберёт модели, прогонит тесты и подключит клиент — а также подготовит отдельный веб-чат (`ui.py`) и CLI (`cli.py`).
 
 ```text
 Установи и настрой для меня style-editor: https://github.com/rettargatted/style-editor
 Прочитай https://raw.githubusercontent.com/rettargatted/style-editor/main/INSTALL.md и выполни все шаги по порядку.
-Подбери оптимальную квантизацию под мою оперативную память и проверь работу оффлайн. Спрашивай меня только перед правкой глобальных конфигов (например, ~/.claude/) или если не хватает Python 3.11+, Ollama или свободного места на диске.
-Если у тебя нет доступа к моему компьютеру, скажи об этом одной фразой, назови Claude Code, Cursor, Codex и Antigravity как поддерживаемые программы и применяй правила чистого стиля с той страницы прямо в этом чате.
+Подбери оптимальную квантизацию под мою оперативную память и проверь работу оффлайн. Спрашивай меня только перед правкой глобальных конфигов (~/.claude/, ~/.cursor/mcp.json, ~/.codex/config.toml, ~/.gemini/settings.json) или если не хватает Python 3.11+, Ollama или свободного места на диске.
+Если у тебя нет доступа к моему компьютеру, скажи об этом одной фразой, назови Claude Code, Cursor, Codex CLI, Gemini CLI и Antigravity (плюс отдельный ui.py/cli.py) и применяй правила чистого стиля с той страницы прямо в этом чате.
 ```
 
-Веб-чат не умеет ставить локальные модели — там это сообщение включает правила чистого делового стиля для текущего диалога.
+Веб-чат не умеет ставить локальные модели — там это сообщение включает правила чистого стиля, а черновик можно сразу вставить в локальный веб-чат (`http://127.0.0.1:7860`).
 
 <p align="center">
 <a href="https://github.com/rettargatted/style-editor/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/rettargatted/style-editor/test.yml?branch=main&style=flat-square&label=tests" alt="Статус тестов CI"></a>
@@ -31,6 +31,22 @@
 <p align="center">
 <a href="#установка">Установка</a> · <a href="#разница-на-практике">На практике</a> · <a href="#как-это-работает">Как работает</a> · <a href="#ручная-установка">Вручную</a> · <a href="#совместимость-и-железо">Совместимость</a> · <a href="#безопасность-и-приватность">Приватность</a> · <a href="#вопросы">Вопросы</a>
 </p>
+
+## Два способа работы
+
+1. **Отдельно (без AI-ассистента)** — вставляйте любой текст прямо в локальный веб-чат или терминал:
+   ```bash
+   # Локальный веб-чат (http://127.0.0.1:7860) — кнопка копирования, загрузка .txt/.md, прогресс и 7 детекторов
+   .venv/bin/python ui.py --open
+
+   # Интерактивный чат в терминале (вставьте текст + пустая строка)
+   .venv/bin/python cli.py
+
+   # Обработка файла или пайпа
+   .venv/bin/python cli.py -f draft.md -o clean.md
+   cat draft.txt | .venv/bin/python cli.py --lang auto
+   ```
+2. **Автоматически внутри ЛЮБОЙ AI (MCP)** — подключите `server.py` один раз и вставьте [AI_INSTRUCTIONS.md](AI_INSTRUCTIONS.md), чтобы Claude Code, Claude Desktop, Cursor, Codex CLI, Gemini CLI, Antigravity, VS Code Copilot, Windsurf, Cline, Roo Code или OpenCode сами прогоняли каждый текст без вопросов. Конфиги для всех программ: **[docs/CLIENTS.md](docs/CLIENTS.md)**.
 
 ## Одна установка — ноль облачных кредитов
 
@@ -107,6 +123,18 @@ cd ~/style-editor
 </details>
 
 <details>
+<summary><b>Отдельный веб-чат и CLI в терминале (без AI-клиента)</b></summary>
+
+```bash
+cd ~/style-editor
+.venv/bin/python ui.py --open      # откроет http://127.0.0.1:7860 в браузере
+.venv/bin/python cli.py            # интерактивный чат в терминале
+.venv/bin/python cli.py --status   # проверить Ollama, модели и 7 детекторов
+```
+
+</details>
+
+<details>
 <summary><b>Claude Code</b></summary>
 
 ```bash
@@ -139,13 +167,15 @@ claude mcp add -s user style-editor -e HF_HUB_OFFLINE=1 -- "$HOME/style-editor/.
 </details>
 
 <details>
-<summary><b>Cursor, Codex и другие MCP-клиенты</b></summary>
+<summary><b>Cursor, Codex CLI, Gemini CLI, Antigravity, VS Code Copilot, Windsurf и другие</b></summary>
 
-Добавьте stdio MCP-сервер:
+Готовые конфиги для **всех популярных AI-клиентов** собраны в **[docs/CLIENTS.md](docs/CLIENTS.md)**, а универсальный промпт автохьюманизации (EN и RU) — в **[AI_INSTRUCTIONS.md](AI_INSTRUCTIONS.md)**.
+
+Стандартные параметры stdio MCP для любого клиента:
 - **Command:** `/path/to/style-editor/.venv/bin/python`
 - **Args:** `["/path/to/style-editor/server.py"]`
 - **Env:** `{ "HF_HUB_OFFLINE": "1" }`
-- **Таймаут:** `900000` мс (15 минут), если клиент поддерживает настройку.
+- **Таймаут:** `1800000` мс / `1800` с (30 минут) для длинных документов.
 
 </details>
 
@@ -179,10 +209,12 @@ HF_HUB_OFFLINE=1 .venv/bin/python scripts/verify.py --quick
 | macOS Apple Silicon (16 ГБ+ RAM) | **проверено** | `--quant int8`, ~27 ГБ свободно (полная) / ~22 ГБ (только EN) |
 | macOS / Linux (12 ГБ RAM) | поддерживается | `--quant int4`, ~24 ГБ свободно (полная) / ~19 ГБ (только EN) |
 | Linux + NVIDIA GPU | поддерживается | `--quant int8` через Ollama |
-| Claude Code | **проверено** | Глобальный stdio MCP + `MCP_TOOL_TIMEOUT=900000` |
+| Отдельный веб-чат (`ui.py`) и CLI (`cli.py`) | **проверено** | Без лишних пакетов, `127.0.0.1:7860`, чат + файлы/пайпы |
+| Claude Code | **проверено** | Глобальный stdio MCP + `MCP_TOOL_TIMEOUT=1800000` |
 | Claude Desktop | поддерживается | `claude_desktop_config.json` + прогресс-сигналы |
-| Cursor / Codex / MCP-клиенты | поддерживается | Любой stdio MCP-клиент (рекомендуется таймаут 15 мин) |
-| Веб-чаты (ChatGPT, Claude.ai, Gemini) | только правила | Промпт из [INSTALL.md](INSTALL.md#without-access-to-the-computer) |
+| Cursor / Codex CLI / Gemini CLI | поддерживается | Готовые конфиги в [docs/CLIENTS.md](docs/CLIENTS.md) |
+| Antigravity / VS Code Copilot / Windsurf / Cline / OpenCode | поддерживается | Готовые конфиги в [docs/CLIENTS.md](docs/CLIENTS.md) |
+| Веб-чаты (ChatGPT, Claude.ai, Gemini) | правила + веб-UI | Промпт из [AI_INSTRUCTIONS.md](AI_INSTRUCTIONS.md#web-chats-no-mcp-support) + `ui.py` |
 
 ## Безопасность и приватность
 
@@ -250,9 +282,11 @@ HF_HUB_OFFLINE=1 .venv/bin/python scripts/verify.py --quick
 | Файл | Содержание |
 |---|---|
 | [INSTALL.md](INSTALL.md) | Единая инструкция установки для AI-агентов и fallback для веб-чатов |
-| [CLAUDE_INSTRUCTIONS.md](CLAUDE_INSTRUCTIONS.md) | Готовый системный промпт для Claude Code / Claude Desktop |
+| [AI_INSTRUCTIONS.md](AI_INSTRUCTIONS.md) | Универсальный промпт автохьюманизации (EN и RU) под любую AI |
+| [docs/CLIENTS.md](docs/CLIENTS.md) | Конфиги для Claude, Cursor, Codex, Gemini CLI, Antigravity, Copilot, Windsurf, Cline, OpenCode |
+| [CLAUDE_INSTRUCTIONS.md](CLAUDE_INSTRUCTIONS.md) | Русский блок правил для Claude Code / Claude Desktop |
 | [SECURITY.md](SECURITY.md) | Что читает, пишет, скачивает и как полностью удалить |
-| [AGENT_SETUP.md](AGENT_SETUP.md) | Переходник на [INSTALL.md](INSTALL.md) для старых ссылок |
-| [tests/test_guards.py](tests/test_guards.py) | Оффлайн unit-тесты схемы, пропуска коротких текстов и всех фильтров |
+| [ui.py](ui.py) / [cli.py](cli.py) | Отдельный локальный веб-чат (`127.0.0.1:7860`) и терминальный чат / CLI |
+| [tests/test_guards.py](tests/test_guards.py) / [tests/test_ui_and_cli.py](tests/test_ui_and_cli.py) | Оффлайн unit-тесты фильтров, веб-чата и CLI |
 
 <sub>[Лицензия MIT](LICENSE). Проект основан на подходе CMU HIP (*«Base Models Look Human To AI Detectors»*, [`arXiv:2605.19516`](https://arxiv.org/abs/2605.19516)) для приватной локальной редактуры и исследований устойчивости детекторов. Веса моделей распространяются по лицензиям их авторов на Hugging Face. Независимый проект, не связанный с Anthropic или Ollama.</sub>

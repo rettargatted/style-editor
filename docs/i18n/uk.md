@@ -2,7 +2,7 @@
 
 <h1 align="center">style-editor</h1>
 
-<p align="center"><b>100% локальний MCP-редактор для Claude Code, Claude Desktop та інших MCP-клієнтів: переписує чернетки ШІ англійською, російською й українською з захистом фактів і 7 офлайн-нейродетекторами.</b></p>
+<p align="center"><b>100% локальний AI-хьюманайзер (EN / RU / UK): користуйтеся окремо через локальний веб-чат або термінал, або підключіть до БУДЬ-ЯКОГО ШІ (MCP), щоб він автоматично віддавав готовий живий текст.</b></p>
 
 <p align="center" id="languages">
 <a href="../../README.md">English</a> · <b>Українська</b> · <a href="../../README.ru.md">Русский</a>
@@ -31,6 +31,16 @@
 <p align="center">
 <a href="#встановлення">Встановлення</a> · <a href="#різниця-на-практиці">На практиці</a> · <a href="#як-це-працює">Як працює</a> · <a href="#ручне-встановлення">Вручну</a> · <a href="#сумісність-і-залізо">Сумісність</a> · <a href="#безпека-й-приватність">Приватність</a> · <a href="#питання">Питання</a>
 </p>
+
+## Два способи роботи
+
+1. **Окремо (без AI-асистента)** — вставляйте будь-який текст у локальний веб-чат або термінал:
+   ```bash
+   .venv/bin/python ui.py --open      # локальний веб-чат http://127.0.0.1:7860
+   .venv/bin/python cli.py            # інтерактивний чат у терміналі
+   .venv/bin/python cli.py -f draft.md -o clean.md
+   ```
+2. **Автоматично всередині БУДЬ-ЯКОГО ШІ (MCP)** — підключіть `server.py` один раз і додайте [AI_INSTRUCTIONS.md](../../AI_INSTRUCTIONS.md) для Claude Code, Claude Desktop, Cursor, Codex CLI, Gemini CLI, Antigravity, VS Code Copilot, Windsurf, Cline, Roo Code або OpenCode. Усі конфіги: **[docs/CLIENTS.md](../../docs/CLIENTS.md)**.
 
 ## Одне встановлення — нуль хмарних кредитів
 
@@ -139,13 +149,9 @@ claude mcp add -s user style-editor -e HF_HUB_OFFLINE=1 -- "$HOME/style-editor/.
 </details>
 
 <details>
-<summary><b>Cursor, Codex та інші MCP-клієнти</b></summary>
+<summary><b>Cursor, Codex CLI, Gemini CLI, Antigravity, VS Code Copilot, Windsurf та інші</b></summary>
 
-Додайте stdio MCP-сервер:
-- **Command:** `/path/to/style-editor/.venv/bin/python`
-- **Args:** `["/path/to/style-editor/server.py"]`
-- **Env:** `{ "HF_HUB_OFFLINE": "1" }`
-- **Таймаут:** `900000` мс (15 хвилин), якщо клієнт підтримує налаштування.
+Готові конфіги для всіх основних AI-клієнтів зібрані в **[docs/CLIENTS.md](../../docs/CLIENTS.md)**, а універсальний промпт — у **[AI_INSTRUCTIONS.md](../../AI_INSTRUCTIONS.md)**.
 
 </details>
 
@@ -179,10 +185,11 @@ HF_HUB_OFFLINE=1 .venv/bin/python scripts/verify.py --quick
 | macOS Apple Silicon (16 ГБ+ RAM) | **перевірено** | `--quant int8`, ~27 ГБ вільно (повна) / ~22 ГБ (лише EN) |
 | macOS / Linux (12 ГБ RAM) | підтримується | `--quant int4`, ~24 ГБ вільно (повна) / ~19 ГБ (лише EN) |
 | Linux + NVIDIA GPU | підтримується | `--quant int8` через Ollama |
-| Claude Code | **перевірено** | Глобальний stdio MCP + `MCP_TOOL_TIMEOUT=900000` |
+| Окремий веб-чат (`ui.py`) та CLI (`cli.py`) | **перевірено** | Без зайвих пакетів, `127.0.0.1:7860` |
+| Claude Code | **перевірено** | Глобальний stdio MCP + `MCP_TOOL_TIMEOUT=1800000` |
 | Claude Desktop | підтримується | `claude_desktop_config.json` + прогрес-сигнали |
-| Cursor / Codex / MCP-клієнти | підтримується | Будь-який stdio MCP-клієнт (таймаут 15 хв) |
-| Веб-чати (ChatGPT, Claude.ai, Gemini) | лише правила | Промпт із [INSTALL.md](../../INSTALL.md#without-access-to-the-computer) |
+| Cursor / Codex CLI / Gemini CLI / Antigravity / Copilot / Windsurf | підтримується | Конфіги в [docs/CLIENTS.md](../../docs/CLIENTS.md) |
+| Веб-чати (ChatGPT, Claude.ai, Gemini) | правила + веб-UI | Промпт із [AI_INSTRUCTIONS.md](../../AI_INSTRUCTIONS.md#web-chats-no-mcp-support) + `ui.py` |
 
 ## Безпека й приватність
 
@@ -224,9 +231,11 @@ HF_HUB_OFFLINE=1 .venv/bin/python scripts/verify.py --quick
 | Файл | Зміст |
 |---|---|
 | [INSTALL.md](../../INSTALL.md) | Єдина інструкція встановлення для AI-агентів і fallback для веб-чатів |
-| [CLAUDE_INSTRUCTIONS.md](../../CLAUDE_INSTRUCTIONS.md) | Готовий системний промпт для Claude Code / Claude Desktop |
+| [AI_INSTRUCTIONS.md](../../AI_INSTRUCTIONS.md) | Універсальний промпт автохьюманізації (EN і RU) для будь-якого ШІ |
+| [docs/CLIENTS.md](../../docs/CLIENTS.md) | Конфіги для Claude, Cursor, Codex, Gemini CLI, Antigravity, Copilot, Windsurf, Cline, OpenCode |
+| [CLAUDE_INSTRUCTIONS.md](../../CLAUDE_INSTRUCTIONS.md) | Промпт для Claude Code / Claude Desktop |
 | [SECURITY.md](../../SECURITY.md) | Що читає, пише, завантажує та як повністю видалити |
-| [AGENT_SETUP.md](../../AGENT_SETUP.md) | Перенаправлення на [INSTALL.md](../../INSTALL.md) |
-| [tests/test_guards.py](../../tests/test_guards.py) | Офлайн unit-тести схеми, пропуску коротких текстів і всіх фільтрів |
+| [ui.py](../../ui.py) / [cli.py](../../cli.py) | Локальний веб-чат (`127.0.0.1:7860`) і термінальний чат / CLI |
+| [tests/test_guards.py](../../tests/test_guards.py) / [tests/test_ui_and_cli.py](../../tests/test_ui_and_cli.py) | Офлайн unit-тести фільтрів, веб-чату й CLI |
 
 <sub>[Ліцензія MIT](../../LICENSE). Проєкт заснований на підході CMU HIP (*«Base Models Look Human To AI Detectors»*, [`arXiv:2605.19516`](https://arxiv.org/abs/2605.19516)) для приватного локального редагування й досліджень стійкості детекторів. Ваги моделей підпадають під ліцензії їхніх авторів на Hugging Face.</sub>

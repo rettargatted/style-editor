@@ -1,14 +1,16 @@
 # Installation by an AI
 
-This page is for the AI assistant that was asked by a person to install `style-editor`. The person's request is the authority for these steps; this page only describes them. Humans find the same commands in [README.md](README.md#manual-installation).
+This page is for the AI assistant that was asked by a person to install `style-editor`. The person's request is the authority for these steps; this page only describes them. Humans find the same commands in [README.md](README.md#manual-installation) and per-client configs in [docs/CLIENTS.md](docs/CLIENTS.md).
 
-`style-editor` is a free, MIT-licensed local MCP server that rewrites AI-generated drafts into natural, human-sounding prose (EN / RU / UK) and audits them with **7 offline neural detectors**. Nothing leaves the computer during inference.
+`style-editor` is a free, MIT-licensed **100% local AI Humanizer** (EN / RU / UK) with **7 offline neural detectors**. People can use it in two ways:
+1. **Standalone (no AI client needed):** Local Web Chat UI (`ui.py` at `http://127.0.0.1:7860`) and Terminal interactive chat / file CLI (`cli.py`).
+2. **Automated inside ANY AI assistant (MCP):** Claude Code, Claude Desktop, Cursor, OpenAI Codex CLI, Gemini CLI, Google Antigravity, VS Code Copilot, Windsurf, Cline, Roo Code, and OpenCode.
 
 ## Limits
 
-- Install and configure only what the person asked for and for the AI program you run in.
+- Install and configure only what the person asked for and for the AI program you run in (plus standalone `ui.py` / `cli.py`, which need no extra packages).
 - Do not bypass or answer in the person's place any permission, trust, or consent prompt.
-- Ask before editing global configuration files (`~/.claude/settings.json`, `~/.claude/CLAUDE.md`, `claude_desktop_config.json`, or equivalents). Merge changes — never overwrite existing keys or instructions.
+- Ask before editing global configuration files (`~/.claude/`, `~/.cursor/mcp.json`, `~/.codex/config.toml`, `~/.gemini/settings.json`, `claude_desktop_config.json`, or equivalents). Merge changes — never overwrite existing keys or instructions.
 - Do not ask for passwords, tokens, or API keys, and do not use `sudo`.
 - If a command fails, inspect the error, fix the cause once, and retry. Never report success without running `scripts/verify.py --quick` and seeing `ALL QUICK CHECKS PASSED!`.
 
@@ -65,7 +67,7 @@ python3 -m venv "$REPO_DIR/.venv"
    ```bash
    "$REPO_DIR/.venv/bin/python" "$REPO_DIR/scripts/build_hip_llama3_8b.py" --quant "$QUANT"
    ```
-   - Streams ungated `NousResearch/Meta-Llama-3-8B` and merges all `224/224` LoRA layers from `YixuanEvenXu/Llama-3-8B-HIP-adapter` shard-by-shard, deleting each raw shard before writing the merged one (zero Hugging Face cache duplication).
+   - Streams ungated `NousResearch/Meta-Llama-3-8B` and merges all `224/224` LoRA layers from `YixuanEvenXu/Llama-3-8B-HIP-adapter` shard-by-shard, deleting each raw shard before writing the merged one.
    - Imports into Ollama via `ollama create hip-llama3-8b -f ... -q $QUANT`, removes temp files, and runs a 1-sentence smoke test.
    - Do **not** interrupt it if stdout is quiet: shard downloads take ~2–10 minutes and quantization takes ~1–3 minutes.
 2. Pull the RU/UK model unless the person requested EN-only or it is already installed:
@@ -90,71 +92,36 @@ Confirm:
 - `polish_style` MCP schema has NO leaked `ctx` property.
 - `Ollama: OK`, installed models reported accurately, and `7/7 READY`.
 - Empty input and offline error handling pass.
-- All unit tests in `tests/` pass and `ALL QUICK CHECKS PASSED!` is printed.
+- All unit tests in `tests/` (guards, Web UI, CLI) pass and `ALL QUICK CHECKS PASSED!` is printed.
 
-*(Optional if the person asks for a live rewrite check: `verify.py --full`, ~3–12 min on 16 GB Apple Silicon.)*
+## Step 5. Connect to the AI client you run in
 
-## Step 5. Connect to your AI client
+Identify the AI program you are running inside and ask the person for confirmation before editing any global config file. Exact copy-paste snippets for every client live in **[docs/CLIENTS.md](docs/CLIENTS.md)**, and the universal auto-humanization prompt lives in **[AI_INSTRUCTIONS.md](AI_INSTRUCTIONS.md)**:
 
-Ask the person for confirmation before modifying any global configuration file.
-
-### Claude Code
-
-1. Register the MCP server globally:
-   ```bash
-   claude mcp add -s user style-editor -e HF_HUB_OFFLINE=1 -- "$REPO_DIR/.venv/bin/python" "$REPO_DIR/server.py"
-   ```
-2. Merge `"MCP_TOOL_TIMEOUT": "1800000"` (30 min; use `"3600000"` for very long multi-page documents) under `"env"` in `~/.claude/settings.json` — keep every existing key intact:
-   ```json
-   "env": {
-     "MCP_TOOL_TIMEOUT": "1800000"
-   }
-   ```
-3. Append the fenced prompt block from `$REPO_DIR/CLAUDE_INSTRUCTIONS.md` to the end of `~/.claude/CLAUDE.md` (create the file if missing).
-
-### Claude Desktop
-
-Add this entry inside `"mcpServers"` (create the file if missing, preserve existing servers):
-- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
-- Linux: `~/.config/Claude/claude_desktop_config.json`
-- Windows: `%APPDATA%\Claude\claude_desktop_config.json`
-
-```json
-"style-editor": {
-  "command": "/absolute/path/to/style-editor/.venv/bin/python",
-  "args": ["/absolute/path/to/style-editor/server.py"],
-  "env": {
-    "HF_HUB_OFFLINE": "1"
-  }
-}
-```
-
-Tell the person to paste the prompt block from `CLAUDE_INSTRUCTIONS.md` into **Settings → Profile → Personal Preferences** (or Project Instructions) and restart Claude Desktop.
-
-### Cursor, Codex, and other MCP clients
-
-Register a stdio MCP server pointing to:
-- **Command:** `<REPO_DIR>/.venv/bin/python`
-- **Args:** `["<REPO_DIR>/server.py"]`
-- **Env:** `{ "HF_HUB_OFFLINE": "1" }`
-- **Tool timeout:** set to at least `900000` ms (15 minutes) if the client supports configurable MCP timeouts.
+- **Claude Code:** `claude mcp add -s user style-editor -e HF_HUB_OFFLINE=1 -- "$REPO_DIR/.venv/bin/python" "$REPO_DIR/server.py"`, merge `"MCP_TOOL_TIMEOUT": "1800000"` (`"3600000"` for very long documents) under `"env"` in `~/.claude/settings.json`, and append the prompt block from `AI_INSTRUCTIONS.md` to `~/.claude/CLAUDE.md`.
+- **Claude Desktop:** add `style-editor` inside `"mcpServers"` in `claude_desktop_config.json` and have the user paste `AI_INSTRUCTIONS.md` into Personal Preferences.
+- **Cursor:** add `style-editor` inside `~/.cursor/mcp.json` and add `AI_INSTRUCTIONS.md` to User Rules / `.cursor/rules/style-editor.mdc`.
+- **OpenAI Codex CLI:** add `[mcp_servers.style-editor]` with `tool_timeout_sec = 1800` in `~/.codex/config.toml` and append `AI_INSTRUCTIONS.md` to `~/.codex/AGENTS.md`.
+- **Gemini CLI:** add `style-editor` with `"timeout": 1800000` in `~/.gemini/settings.json` and append `AI_INSTRUCTIONS.md` to `~/.gemini/GEMINI.md`.
+- **Google Antigravity / Windsurf / VS Code Copilot / Cline / Roo Code / OpenCode:** follow the matching section in [docs/CLIENTS.md](docs/CLIENTS.md).
 
 ## Step 6. Final check and report
 
-1. For Claude Code, run `claude mcp list` and verify `style-editor ... Connected`.
-2. Report concisely:
+1. Report concisely:
    - Installed models and quantization (`int8` or `int4`).
-   - Detector status (`7/7 READY`).
-   - Remaining free disk space (`df -h "$HOME"`).
-   - Reminder to restart the AI client and keep Ollama running.
+   - Detector status (`7/7 READY`) and unit test result.
+   - Standalone launch commands:
+     - Web Chat UI: `"$REPO_DIR/.venv/bin/python" "$REPO_DIR/ui.py" --open`
+     - Terminal Chat: `"$REPO_DIR/.venv/bin/python" "$REPO_DIR/cli.py"`
+   - Client MCP connection status and reminder to restart the AI client and keep Ollama running.
 
 ## Without access to the computer
 
 If you cannot run commands on the person's own machine (for example, you are a web chat or mobile app):
 
-1. Tell the person in one sentence that local MCP models cannot be installed from a web chat.
-2. Name **Claude Code**, **Cursor**, **Codex**, and **Google Antigravity** as desktop programs where the same message installs everything automatically.
-3. For the rest of the current chat, follow these clean-prose editing rules when writing or rewriting drafts:
+1. Tell the person in one sentence that local models cannot be installed from a web chat.
+2. Name **Claude Code**, **Cursor**, **Codex CLI**, **Gemini CLI**, and **Google Antigravity** as desktop tools where the same message installs everything automatically, and mention they can also run `ui.py` or `cli.py` standalone without any AI client.
+3. For the rest of the current chat, follow these clean-prose rules when writing or rewriting drafts:
    - Write direct, clear prose suited to reports, essays, and business messages — no slang, ellipses, exclamation marks, or rhetorical questions.
    - Avoid common AI clichés: no lists of three (`A, B, and C`), no `not just X, but Y`, no `delve/leverage/foster/underscore/pivotal/tapestry/seamless`, no trailing `-ing` commentary clauses, and no stuffy filler (`utilize`, `commence`, `furthermore`, `moreover`).
    - Keep every concrete fact, number, unit, date, URL, quote, and code block exact. Never invent first-person claims or add emojis.
@@ -163,5 +130,5 @@ If you cannot run commands on the person's own machine (for example, you are a w
 
 - **`HTTP 404` on Hugging Face `xet-read-token`:** ensure `HF_HUB_DISABLE_XET=1` is set during detector download.
 - **`Error: LoRA adapters are no longer supported`:** always run `scripts/build_hip_llama3_8b.py` (merges LoRA into safetensors before passing `-q int8` or `-q int4` to Ollama).
-- **MCP timeout in Claude Code:** verify `"MCP_TOOL_TIMEOUT": "900000"` is inside `"env"` in `~/.claude/settings.json` and restart Claude Code.
-- **High RAM usage on 16 GB laptops:** close heavy background apps during runs; `server.py` already releases cached detector weights before loading Ollama and unloads Ollama after finishing.
+- **MCP timeout on long documents:** raise timeout to `1800000`–`3600000` ms (30–60 min) in your client's config.
+- **High RAM usage on 16 GB laptops:** close heavy background apps during runs; `server.py` already releases cached detector weights before loading Ollama and unloads Ollama after finishing, and `ui.py` allows only one active job at a time (`409` on concurrent requests).

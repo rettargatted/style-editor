@@ -1,5 +1,7 @@
 # style-editor: полная автоматизация (EN / RU / UK, 100% локально)
 
+> **Для других AI-клиентов (Cursor, Codex, Gemini CLI, Antigravity, VS Code Copilot, Windsurf, Cline, OpenCode) и английской версии правил см. [AI_INSTRUCTIONS.md](AI_INSTRUCTIONS.md) и [docs/CLIENTS.md](docs/CLIENTS.md).**
+
 Скопируй блок ниже в **Claude Desktop → Settings → Profile → Personal Preferences** (или в Project Instructions):
 
 ```text

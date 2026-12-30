@@ -100,32 +100,25 @@ echo ""
 echo "=== Running quick verification ==="
 HF_HUB_OFFLINE=1 "$REPO_DIR/.venv/bin/python" "$REPO_DIR/scripts/verify.py" --quick
 
-# 7. Print exact client registration snippets
+# 7. Print exact standalone & client registration snippets
 cat <<EOF
 
-=== Installation Complete! Connect to Claude ===
+=== Installation Complete! ===
 
-1) Claude Code (run in terminal):
-claude mcp add -s user style-editor -e HF_HUB_OFFLINE=1 -- "$REPO_DIR/.venv/bin/python" "$REPO_DIR/server.py"
+A) Use Standalone (no AI client needed):
+  Web Chat UI (http://127.0.0.1:7860):
+    "$REPO_DIR/.venv/bin/python" "$REPO_DIR/ui.py" --open
 
-Also add to ~/.claude/settings.json under "env":
-  "MCP_TOOL_TIMEOUT": "900000"
+  Terminal interactive chat / file CLI:
+    "$REPO_DIR/.venv/bin/python" "$REPO_DIR/cli.py"
+    "$REPO_DIR/.venv/bin/python" "$REPO_DIR/cli.py" -f draft.md -o clean.md
 
-And append the prompt block from:
-  $REPO_DIR/CLAUDE_INSTRUCTIONS.md
-to ~/.claude/CLAUDE.md
+B) Connect to ANY AI Assistant (MCP):
+  Claude Code:
+    claude mcp add -s user style-editor -e HF_HUB_OFFLINE=1 -- "$REPO_DIR/.venv/bin/python" "$REPO_DIR/server.py"
+    (Add "MCP_TOOL_TIMEOUT": "1800000" under "env" in ~/.claude/settings.json)
 
-2) Claude Desktop (add inside "mcpServers" in claude_desktop_config.json):
-{
-  "style-editor": {
-    "command": "$REPO_DIR/.venv/bin/python",
-    "args": ["$REPO_DIR/server.py"],
-    "env": {
-      "HF_HUB_OFFLINE": "1"
-    }
-  }
-}
-
-Then restart Claude Code / Claude Desktop and check with:
-  claude mcp list
+  Claude Desktop, Cursor, Codex CLI, Gemini CLI, Antigravity, VS Code Copilot, Windsurf, Cline, OpenCode:
+    See copy-paste configs in: $REPO_DIR/docs/CLIENTS.md
+    Auto-humanization prompt: $REPO_DIR/AI_INSTRUCTIONS.md
 EOF
