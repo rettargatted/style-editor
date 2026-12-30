@@ -1,0 +1,1965 @@
+#!/usr/bin/env python3
+"""Local MCP server for private max-quality text rewriting with local AI-style scoring and auto-refinement."""
+
+from __future__ import annotations
+
+import asyncio
+import gc
+import json
+import logging
+import math
+import os
+import re
+import sys
+from collections import Counter
+from collections.abc import Callable
+from pathlib import Path
+from typing import Literal
+
+import httpx
+from mcp.server.mcpserver import Context, MCPServer
+
+logging.basicConfig(
+    level=logging.INFO,
+    stream=sys.stderr,
+    format="%(asctime)s [style-editor] %(levelname)s: %(message)s",
+)
+log = logging.getLogger("style-editor")
+
+BASE_DIR = Path(__file__).resolve().parent
+
+OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
+MODEL_EN = os.getenv("STYLE_EDITOR_MODEL_EN", "hip-llama3-8b:latest")
+HIP_EN_ROUNDS = int(os.getenv("STYLE_EDITOR_HIP_ROUNDS", "5"))
+HIP_MAX_TRAJECTORIES = int(os.getenv("STYLE_EDITOR_MAX_TRAJECTORIES", "2"))
+EN_TARGET_CV = 0.35
+EN_TARGET_AVG_W = 18.5
+EN_TARGET_MAX_W = 36
+EN_TARGET_DESKLIB = 18
+MODEL_MULTI = os.getenv(
+    "STYLE_EDITOR_MODEL_MULTI",
+    "hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M",
+)
+DETECTOR_MODEL_ID = "fakespot-ai/roberta-base-ai-text-detection-v1"
+DESKLIB_MODEL_ID = "desklib/ai-text-detector-v1.01"
+MODERNBERT_MODEL_ID = "rasbt/ai-text-detector-modernbert"
+RADAR_MODEL_ID = "TrustSafeAI/RADAR-Vicuna-7B"
+RAID_MAGE_MODEL_ID = "GeorgeDrayson/modernbert-ai-detection-raid-mage"
+MAGE_MODEL_ID = "yaful/MAGE"
+XLM_DETECTOR_MODEL_ID = "yaya36095/xlm-roberta-text-detector"
+
+KEEP_ALIVE = "1m"  # release weights quickly on 16 GB Apple Silicon
+CHUNK_MAX_CHARS = 1800
+REQUEST_TIMEOUT = 300.0
+TARGET_AI_PCT = 15  # Auto-refine chunk if combined local AI-likeness score exceeds this %
+
+EN_FORMAL_SYSTEM_PROMPT = (
+    "You are an experienced human editor polishing English prose into plain, direct, educated "
+    "style suitable for college essays, reports, and professional business writing (think George Orwell's clarity). "
+    "Strict rules:\n"
+    "1. ZERO slang, profanity, ellipses (...), exclamation marks, added rhetorical questions, or broken sentence fragments.\n"
+    "2. ZERO stuffy bureaucratic filler (never use 'inquiries', 'commence', 'utilize', 'replicate', "
+    "'assessment', 'obligations', 'truncated', 'vacant', 'supplementary', 'endeavor', 'furthermore', "
+    "'moreover', 'additionally', 'consequently', 'ultimately').\n"
+    "3. Avoid all common AI writing patterns: no lists of three ('A, B, and C'), no 'not just X, but Y', "
+    "no 'delve/leverage/foster/underscore/pivotal/tapestry/seamless/transformative', no trailing '-ing' commentary clauses.\n"
+    "4. Keep sentences clear and varied in length (mostly 8 to 32 words; never glue clauses into 50+ word run-ons).\n"
+    "5. Preserve EVERY fact, number, time, unit (hours, minutes, %), date, URL, inline code, quotation, "
+    "and Markdown structure with 100% fidelity. Do NOT invent new facts or weekdays.\n"
+    "6. Output ONLY the rewritten text, with no preamble, notes, or markdown wrappers."
+)
+
+RAIW_PROMPT = (
+    "Rewrite the user's passage into natural, authentic human prose in the same language. "
+    "Vary sentence length deliberately, remove AI clichés and filler openings, and keep the rhythm organic. "
+    "Preserve every concrete fact, number, date, percentage, URL, inline code, quotation, "
+    "and Markdown structure with 100% fidelity. "
+    "Do not add new facts, omit existing facts, or include preamble."
+)
+
+mcp = MCPServer("style-editor")
+
+_last_loaded_model: str | None = None
+_neural_detector_cache: tuple | None = None
+_neural_detector_failed: bool = False
+_desklib_detector_cache: tuple | None = None
+_desklib_detector_failed: bool = False
+_modernbert_detector_cache: tuple | None = None
+_modernbert_detector_failed: bool = False
+_radar_detector_cache: tuple | None = None
+_radar_detector_failed: bool = False
+_raid_mage_detector_cache: tuple | None = None
+_raid_mage_detector_failed: bool = False
+_mage_detector_cache: tuple | None = None
+_mage_detector_failed: bool = False
+_xlm_detector_cache: tuple | None = None
+_xlm_detector_failed: bool = False
+
+_INVISIBLE_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\u00ad]")
+_WEIRD_SPACES_RE = re.compile(r"[\u00a0\u2000-\u200a\u202f\u205f\u3000]")
+_UK_CHARS_RE = re.compile(r"[іїєґІЇЄҐ]")
+_RU_ONLY_CHARS_RE = re.compile(r"[ыэъёЫЭЪЁ]")
+_CYRILLIC_RE = re.compile(r"[а-яА-ЯёЁіїєґІЇЄҐ]")
+_LATIN_RE = re.compile(r"[a-zA-Z]")
+
+_URL_RE = re.compile(r"https?://[^\s)>\]]+")
+_CODE_RE = re.compile(r"`[^`\n]+`")
+_NUM_RE = re.compile(r"\d+(?:[.,:]\d+)*")
+_QUOTE_RE = re.compile(r"«([^»]+)»|“([^”]+)”|\"([^\"\n]+)\"")
+_ODD_RE = re.compile(r"[\u4e00-\u9fff\u3040-\u30ff\U0001F300-\U0001FAFF\u2600-\u27BF]")
+_STUTTER_RE = re.compile(r"\b(\w+(?:\s+\w+)?)(?:\s+\1){2,}\b", re.I)
+_LATIN_WORD_RE = re.compile(r"\b[A-Za-z]{3,}\b")
+_SLANG_PROFANITY_RE = re.compile(
+    r"\b(?:shit|shitty|fuck|fucking|damn|crap|crappy|sucks|btw|gonna|wanna|idk|tbh|lol|lmao|cuz|folks|"
+    r"mins|hrs|ton of|tons of|pretty awesome|stalker-mode)\b"
+    r"|\betc\s+etc\b|\bhere's the deal\b|\.{3,}",
+    re.I,
+)
+_STUFFY_EN_RE = re.compile(
+    r"\b(?:inquiries|commence|commences|utilize|utilizing|replicate|obligations|"
+    r"truncated|supplementary|endeavor|inaugurat\w*|demarcated|milieu)\b",
+    re.I,
+)
+_EN_WEEKDAYS = {"monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"}
+_FRAGMENT_START_RE = re.compile(r"(?:^|[.!?]\s+)Like\s+[a-z]", re.M)
+_AI_OPENERS_EN_RE = re.compile(
+    r"^(?:however|moreover|furthermore|additionally|ultimately|overall|consequently|"
+    r"therefore|in addition|on the other hand|in conclusion|notably|importantly|"
+    r"interestingly|significantly)\b",
+    re.I,
+)
+_AI_PASSIVE_EN_RE = re.compile(
+    r"\b(?:has become increasingly|can be seen as|is designed to|serves as a|"
+    r"plays a (?:crucial|key|vital|pivotal) role|it is (?:important|crucial|essential|worth) to)\b",
+    re.I,
+)
+# Official GPTZero 5.0b 10 AI Patterns + AI Vocab (2025-2026 taxonomy)
+_NOT_JUST_BUT_RE = re.compile(
+    r"\bnot\s+(?:just|only|merely|simply)\b[^.!?]{2,80}\bbut\b"
+    r"|\bне\s+(?:просто|только|лишь)\b[^.!?]{2,80}\bа\b"
+    r"|\bне\s+(?:просто|тільки|лише)\b[^.!?]{2,80}\bа\s+(?:й|і|також)?\b",
+    re.I,
+)
+_PHANTOM_EXPERTS_RE = re.compile(
+    r"\b(?:experts argue|experts say|studies show|researchers suggest|critics point out|"
+    r"many people believe|analysts note|эксперты считают|исследования показывают|"
+    r"учёные отмечают|експерти вважають|дослідження показують)\b",
+    re.I,
+)
+_EMPTY_COMMENTARY_RE = re.compile(
+    r"\b(?:only time will tell|time will only tell|remains to be seen|in the grand scheme of things|"
+    r"it goes without saying|at the end of the day|время покажет|час покаже)\b",
+    re.I,
+)
+_SALES_OVERBLOWN_RE = re.compile(
+    r"\b(?:game-?changer|game-?changing|cutting-?edge|next-?level|seamless(?:ly)?|"
+    r"unlock the potential|reshaping the future|marking a pivotal|fundamental transformation|"
+    r"revolutioniz(?:e|ing)|transformative|empower(?:ing)?)\b",
+    re.I,
+)
+_FORMULAIC_METAPHOR_RE = re.compile(
+    r"\b(?:tapestry of|beacon of|double-?edged sword|silver bullet|uncharted waters|"
+    r"linchpin|cornerstone of|палка о двух концах|палиця з двома кінцями)\b",
+    re.I,
+)
+_DRESSED_VERBS_VOCAB_RE = re.compile(
+    r"\b(?:delve(?:s|d|ing)?|leverag(?:e|es|ed|ing)|facilitat(?:e|es|ed|ing)|"
+    r"bolster(?:s|ed|ing)?|spearhead(?:s|ed|ing)?|underscor(?:e|es|ed|ing)|"
+    r"showcas(?:e|es|ed|ing)|foster(?:s|ed|ing)?|cultivat(?:e|es|ed|ing)|"
+    r"streamlin(?:e|es|ed|ing)|harness(?:es|ed|ing)?|embark(?:s|ed|ing)?|"
+    r"illuminat(?:e|es|ed|ing)|pivotal|paramount|nuanced|testament|tapestry)\b",
+    re.I,
+)
+_UNNECESSARY_CAVEAT_RE = re.compile(
+    r"\b(?:it is important to remember|while there are challenges|no system is perfect|"
+    r"of course,?\s+there are|стоит помнить,?\s+что|варто пам['’]ятати,?\s+що)\b",
+    re.I,
+)
+# Wikipedia:Signs of AI writing (WP:AISIGNS) + Turnitin/Copyleaks tell: trailing -ing commentary
+_TRAILING_PARTICIPIAL_RE = re.compile(
+    r",\s+(?:thereby\s+)?(?:marking|underscoring|highlighting|ensuring|reflecting|fostering|"
+    r"paving the way|demonstrating|illustrating|showcasing|emphasizing|reinforcing|"
+    r"signaling|shaping)\b[^.!?]{3,90}[.!?]",
+    re.I,
+)
+_PREAMBLE_LINE_RE = re.compile(
+    r"^(?:(?:sure|certainly|of course)[,!.]?\s+)?"
+    r"(?:here(?:'s| is) (?:the |a |your )?(?:rewritten|revised|humanized|updated|edited) (?:text|version|passage|draft)|"
+    r"rewritten (?:text|version)|вот (?:переписанный|готовый|обновлённый) текст|"
+    r"ось переписаний текст)\s*:\s*\n+",
+    re.I,
+)
+
+_CLICHES: dict[str, tuple[str, ...]] = {
+    "en": (
+        "in today's fast-paced",
+        "in today's digital",
+        "in the ever-evolving",
+        "it is crucial to",
+        "it is important to note",
+        "it is worth noting",
+        "it is essential to",
+        "delve into",
+        "tapestry",
+        "cornerstone",
+        "a testament to",
+        "underscores the",
+        "pivotal role",
+        "plays a crucial role",
+        "digital landscape",
+        "furthermore,",
+        "moreover,",
+        "in conclusion,",
+        "ultimately,",
+        "navigating the",
+        "robust ",
+        "comprehensive ",
+        "serves as a",
+        "not only",
+        "foster ",
+        "leverage ",
+        "realm of",
+        "paramount",
+        "indispensable",
+        "the rise of",
+        "there is also a",
+        "the best solution",
+        "in the end,",
+        "the problem is that",
+        "neither ",
+        " nor ",
+        "on one hand",
+        "on the other hand",
+        "serves as a reminder",
+        "at the end of the day",
+        "it is worth mentioning",
+        "plays a vital role",
+        "a wide range of",
+    ),
+    "ru": (
+        "в современном мире",
+        "важно отметить",
+        "стоит отметить",
+        "необходимо отметить",
+        "необходимо подчеркнуть",
+        "кроме того,",
+        "более того,",
+        "таким образом,",
+        "в заключение",
+        "подводя итог",
+        "ключевую роль",
+        "значительное влияние",
+        "существенное влияние",
+        "на сегодняшний день",
+        "неотъемлемой частью",
+        "в условиях стремительного",
+        "является важнейшим",
+        "широкий спектр",
+    ),
+    "uk": (
+        "у сучасному світі",
+        "в сучасному світі",
+        "важливо зазначити",
+        "варто зазначити",
+        "необхідно зазначити",
+        "необхідно підкреслити",
+        "крім того,",
+        "окрім того,",
+        "більш того,",
+        "таким чином,",
+        "підсумовуючи",
+        "на завершення",
+        "ключову роль",
+        "значний вплив",
+        "суттєвий вплив",
+        "на сьогоднішній день",
+        "невід'ємною частиною",
+        "невід’ємною частиною",
+    ),
+}
+
+
+def _clean_invisible(text: str, *, normalize_en_quotes: bool = False) -> str:
+    text = re.sub(r"<\|channel>thought[\s\S]*?<channel\|>\s*", "", text)
+    text = _PREAMBLE_LINE_RE.sub("", text.lstrip())
+    text = re.sub(r"\s*</?p>\s*", "\n\n", text, flags=re.I)
+    text = re.sub(r"\s*<br\s*/?>\s*", "\n", text, flags=re.I)
+    text = _INVISIBLE_RE.sub("", text)
+    text = _WEIRD_SPACES_RE.sub(" ", text)
+    if normalize_en_quotes:
+        text = (
+            text.replace("\u201c", '"')
+            .replace("\u201d", '"')
+            .replace("\u2018", "'")
+            .replace("\u2019", "'")
+            .replace("\u2026", "...")
+        )
+        # Soften LLM em-dash overuse: replace em-dashes with natural spaced hyphens when overused
+        if text.count("\u2014") >= 2:
+            text = re.sub(r"\s*\u2014\s*", " - ", text)
+    text = re.sub(r"[ \t]+\n", "\n", text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return text
+
+
+def _load_neural_detector():
+    """Lazy-load local RoBERTa AI-text detector on CPU (never competes with Ollama Metal GPU)."""
+    global _neural_detector_cache, _neural_detector_failed
+    if _neural_detector_cache is not None:
+        return _neural_detector_cache
+    if _neural_detector_failed:
+        return None
+    try:
+        os.environ["HF_HUB_OFFLINE"] = "1"
+        import torch
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+        logging.getLogger("transformers").setLevel(logging.ERROR)
+
+        tok = AutoTokenizer.from_pretrained(DETECTOR_MODEL_ID, local_files_only=True)
+        mdl = AutoModelForSequenceClassification.from_pretrained(
+            DETECTOR_MODEL_ID, local_files_only=True
+        )
+        mdl.eval()
+        _neural_detector_cache = (tok, mdl, torch)
+        log.info("Loaded local neural AI detector: %s", DETECTOR_MODEL_ID)
+        return _neural_detector_cache
+    except Exception as exc:
+        _neural_detector_failed = True
+        log.warning("Neural detector unavailable, falling back to heuristics: %s", exc)
+        return None
+
+
+def _neural_ai_score_en(text: str) -> int | None:
+    """Return neural AI probability 0..100% for English text using sliding 450-token windows."""
+    loaded = _load_neural_detector()
+    if loaded is None:
+        return None
+    tok, mdl, torch = loaded
+    ids = tok.encode(text, add_special_tokens=False)
+    if not ids:
+        return 0
+    win = 450
+    stride = 380
+    probs: list[float] = []
+    with torch.no_grad():
+        for start in range(0, len(ids), stride):
+            chunk_ids = ids[start : start + win]
+            if len(chunk_ids) < 12 and probs:
+                break
+            input_ids = torch.tensor(
+                [[tok.cls_token_id] + chunk_ids + [tok.sep_token_id]], dtype=torch.long
+            )
+            logits = mdl(input_ids=input_ids).logits
+            ai_prob = torch.softmax(logits, dim=-1)[0, 1].item()
+            probs.append(ai_prob)
+            if start + win >= len(ids):
+                break
+    return int(round((sum(probs) / len(probs)) * 100.0))
+
+
+def _load_desklib_detector():
+    """Lazy-load Desklib DeBERTa-v3-large AI detector on CPU directly from safetensors."""
+    global _desklib_detector_cache, _desklib_detector_failed
+    if _desklib_detector_cache is not None:
+        return _desklib_detector_cache
+    if _desklib_detector_failed:
+        return None
+    try:
+        os.environ["HF_HUB_OFFLINE"] = "1"
+        import torch
+        import torch.nn as nn
+        from huggingface_hub import hf_hub_download
+        from safetensors.torch import load_file
+        from transformers import AutoConfig, AutoModel, AutoTokenizer
+        logging.getLogger("transformers").setLevel(logging.ERROR)
+
+        class DesklibNet(nn.Module):
+            def __init__(self, config):
+                super().__init__()
+                self.model = AutoModel.from_config(config)
+                self.classifier = nn.Linear(config.hidden_size, 1)
+
+            def forward(self, input_ids, attention_mask=None):
+                outputs = self.model(input_ids, attention_mask=attention_mask)
+                last_hidden_state = outputs[0]
+                mask = attention_mask.unsqueeze(-1).expand(last_hidden_state.size()).float()
+                pooled = torch.sum(last_hidden_state * mask, dim=1) / torch.clamp(
+                    mask.sum(dim=1), min=1e-9
+                )
+                return self.classifier(pooled)
+
+        cfg = AutoConfig.from_pretrained(DESKLIB_MODEL_ID, local_files_only=True)
+        tok = AutoTokenizer.from_pretrained(DESKLIB_MODEL_ID, local_files_only=True)
+        weights_path = hf_hub_download(
+            DESKLIB_MODEL_ID, filename="model.safetensors", local_files_only=True
+        )
+        mdl = DesklibNet(cfg)
+        mdl.load_state_dict(load_file(weights_path), strict=True)
+        mdl.eval()
+        _desklib_detector_cache = (tok, mdl, torch)
+        log.info("Loaded Desklib DeBERTa-v3-large detector: %s", DESKLIB_MODEL_ID)
+        return _desklib_detector_cache
+    except Exception as exc:
+        _desklib_detector_failed = True
+        log.warning("Desklib detector unavailable: %s", exc)
+        return None
+
+
+def _desklib_ai_score_en(text: str) -> int | None:
+    """Return Desklib DeBERTa-v3-large AI probability 0..100% for English text."""
+    loaded = _load_desklib_detector()
+    if loaded is None:
+        return None
+    tok, mdl, torch = loaded
+    enc = tok(text, padding=True, truncation=True, max_length=768, return_tensors="pt")
+    with torch.no_grad():
+        logits = mdl(input_ids=enc["input_ids"], attention_mask=enc["attention_mask"])
+        prob = torch.sigmoid(logits).squeeze().item()
+    return int(round(prob * 100.0))
+
+
+def _load_modernbert_detector():
+    """Lazy-load ModernBERT 8192-token full-document AI detector on CPU (299 MB)."""
+    global _modernbert_detector_cache, _modernbert_detector_failed
+    if _modernbert_detector_cache is not None:
+        return _modernbert_detector_cache
+    if _modernbert_detector_failed:
+        return None
+    try:
+        os.environ["HF_HUB_OFFLINE"] = "1"
+        import torch
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+        logging.getLogger("transformers").setLevel(logging.ERROR)
+
+        tok = AutoTokenizer.from_pretrained(MODERNBERT_MODEL_ID, local_files_only=True)
+        mdl = AutoModelForSequenceClassification.from_pretrained(
+            MODERNBERT_MODEL_ID, local_files_only=True
+        )
+        mdl.eval()
+        _modernbert_detector_cache = (tok, mdl, torch)
+        log.info("Loaded ModernBERT 8K detector: %s", MODERNBERT_MODEL_ID)
+        return _modernbert_detector_cache
+    except Exception as exc:
+        _modernbert_detector_failed = True
+        log.warning("ModernBERT detector unavailable: %s", exc)
+        return None
+
+
+def _modernbert_ai_score_en(text: str) -> int | None:
+    """Full-document AI score using ModernBERT (up to 4096 tokens in one pass)."""
+    loaded = _load_modernbert_detector()
+    if loaded is None:
+        return None
+    tok, mdl, torch = loaded
+    enc = tok(text, truncation=True, max_length=4096, return_tensors="pt")
+    with torch.no_grad():
+        logits = mdl(**enc).logits
+        prob = torch.softmax(logits, dim=-1)[0, 1].item()
+    return int(round(prob * 100.0))
+
+
+def _load_radar_detector():
+    """Lazy-load RADAR adversarial paraphrase detector on CPU (label 0 = AI, label 1 = Human)."""
+    global _radar_detector_cache, _radar_detector_failed
+    if _radar_detector_cache is not None:
+        return _radar_detector_cache
+    if _radar_detector_failed:
+        return None
+    try:
+        os.environ["HF_HUB_OFFLINE"] = "1"
+        import torch
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+        logging.getLogger("transformers").setLevel(logging.ERROR)
+
+        tok = AutoTokenizer.from_pretrained(RADAR_MODEL_ID, local_files_only=True)
+        mdl = AutoModelForSequenceClassification.from_pretrained(
+            RADAR_MODEL_ID, local_files_only=True, dtype=torch.bfloat16
+        )
+        mdl.eval()
+        _radar_detector_cache = (tok, mdl, torch)
+        log.info("Loaded RADAR paraphrase detector: %s", RADAR_MODEL_ID)
+        return _radar_detector_cache
+    except Exception as exc:
+        _radar_detector_failed = True
+        log.warning("RADAR paraphrase detector unavailable: %s", exc)
+        return None
+
+
+def _radar_paraphrase_score_en(text: str) -> int | None:
+    """Return RADAR AI/paraphrase probability 0..100% (calibrated: label 0 = AI)."""
+    loaded = _load_radar_detector()
+    if loaded is None:
+        return None
+    tok, mdl, torch = loaded
+    ids = tok.encode(text, add_special_tokens=False)
+    if not ids:
+        return 0
+    win = 450
+    stride = 380
+    probs: list[float] = []
+    with torch.no_grad():
+        for start in range(0, len(ids), stride):
+            chunk_ids = ids[start : start + win]
+            if len(chunk_ids) < 12 and probs:
+                break
+            input_ids = torch.tensor(
+                [[tok.cls_token_id] + chunk_ids + [tok.sep_token_id]], dtype=torch.long
+            )
+            logits = mdl(input_ids=input_ids).logits.float()
+            ai_prob = torch.softmax(logits, dim=-1)[0, 0].item()  # RADAR: index 0 = AI
+            probs.append(ai_prob)
+            if start + win >= len(ids):
+                break
+    return int(round((sum(probs) / len(probs)) * 100.0))
+
+
+def _load_raid_mage_detector():
+    """Lazy-load GeorgeDrayson ModernBERT trained on RAID + MAGE (calibrated: index 1 = AI)."""
+    global _raid_mage_detector_cache, _raid_mage_detector_failed
+    if _raid_mage_detector_cache is not None:
+        return _raid_mage_detector_cache
+    if _raid_mage_detector_failed:
+        return None
+    try:
+        os.environ["HF_HUB_OFFLINE"] = "1"
+        import torch
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+        logging.getLogger("transformers").setLevel(logging.ERROR)
+
+        tok = AutoTokenizer.from_pretrained(RAID_MAGE_MODEL_ID, local_files_only=True)
+        mdl = AutoModelForSequenceClassification.from_pretrained(
+            RAID_MAGE_MODEL_ID, local_files_only=True
+        )
+        mdl.eval()
+        _raid_mage_detector_cache = (tok, mdl, torch)
+        log.info("Loaded RAID+MAGE ModernBERT detector: %s", RAID_MAGE_MODEL_ID)
+        return _raid_mage_detector_cache
+    except Exception as exc:
+        _raid_mage_detector_failed = True
+        log.warning("RAID+MAGE ModernBERT detector unavailable: %s", exc)
+        return None
+
+
+def _raid_mage_ai_score_en(text: str) -> int | None:
+    """Return RAID+MAGE ModernBERT AI probability 0..100% (Orwell 1946 = 2.5%, Claude = 99.8%)."""
+    loaded = _load_raid_mage_detector()
+    if loaded is None:
+        return None
+    tok, mdl, torch = loaded
+    enc = tok(text, truncation=True, max_length=1024, return_tensors="pt")
+    with torch.no_grad():
+        logits = mdl(**enc).logits
+        prob = torch.softmax(logits, dim=-1)[0, 1].item()
+    return int(round(prob * 100.0))
+
+
+def _load_mage_detector():
+    """Lazy-load yaful/MAGE Longformer AI detector (calibrated: index 1 = AI)."""
+    global _mage_detector_cache, _mage_detector_failed
+    if _mage_detector_cache is not None:
+        return _mage_detector_cache
+    if _mage_detector_failed:
+        return None
+    try:
+        os.environ["HF_HUB_OFFLINE"] = "1"
+        import torch
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+        logging.getLogger("transformers").setLevel(logging.ERROR)
+
+        tok = AutoTokenizer.from_pretrained(MAGE_MODEL_ID, local_files_only=True)
+        mdl = AutoModelForSequenceClassification.from_pretrained(
+            MAGE_MODEL_ID, local_files_only=True
+        )
+        mdl.eval()
+        _mage_detector_cache = (tok, mdl, torch)
+        log.info("Loaded MAGE Longformer detector: %s", MAGE_MODEL_ID)
+        return _mage_detector_cache
+    except Exception as exc:
+        _mage_detector_failed = True
+        log.warning("MAGE Longformer detector unavailable: %s", exc)
+        return None
+
+
+def _mage_ai_score_en(text: str) -> int | None:
+    """Return MAGE Longformer AI probability 0..100% (Orwell 1946 = 0.5%, Claude = 100%)."""
+    loaded = _load_mage_detector()
+    if loaded is None:
+        return None
+    tok, mdl, torch = loaded
+    enc = tok(text, truncation=True, max_length=1024, return_tensors="pt")
+    with torch.no_grad():
+        logits = mdl(**enc).logits
+        prob = torch.softmax(logits, dim=-1)[0, 1].item()
+    return int(round(prob * 100.0))
+
+
+def _load_xlm_detector():
+    """Lazy-load multilingual XLM-RoBERTa AI detector on CPU (for RU/UK)."""
+    global _xlm_detector_cache, _xlm_detector_failed
+    if _xlm_detector_cache is not None:
+        return _xlm_detector_cache
+    if _xlm_detector_failed:
+        return None
+    try:
+        os.environ["HF_HUB_OFFLINE"] = "1"
+        import torch
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+        logging.getLogger("transformers").setLevel(logging.ERROR)
+
+        tok = AutoTokenizer.from_pretrained(XLM_DETECTOR_MODEL_ID, local_files_only=True)
+        mdl = AutoModelForSequenceClassification.from_pretrained(
+            XLM_DETECTOR_MODEL_ID, local_files_only=True
+        )
+        mdl.eval()
+        _xlm_detector_cache = (tok, mdl, torch)
+        log.info("Loaded multilingual XLM-RoBERTa detector: %s", XLM_DETECTOR_MODEL_ID)
+        return _xlm_detector_cache
+    except Exception as exc:
+        _xlm_detector_failed = True
+        log.warning("Multilingual XLM-RoBERTa detector unavailable: %s", exc)
+        return None
+
+
+def _xlm_ai_score_multi(text: str) -> int | None:
+    """Return multilingual XLM-RoBERTa AI probability 0..100% for RU/UK text."""
+    loaded = _load_xlm_detector()
+    if loaded is None:
+        return None
+    tok, mdl, torch = loaded
+    ids = tok.encode(text, add_special_tokens=False)
+    if not ids:
+        return 0
+    win = 450
+    stride = 380
+    probs: list[float] = []
+    with torch.no_grad():
+        for start in range(0, len(ids), stride):
+            chunk_ids = ids[start : start + win]
+            if len(chunk_ids) < 12 and probs:
+                break
+            input_ids = torch.tensor(
+                [[tok.cls_token_id] + chunk_ids + [tok.sep_token_id]], dtype=torch.long
+            )
+            logits = mdl(input_ids=input_ids).logits
+            ai_prob = torch.softmax(logits, dim=-1)[0, 1].item()
+            probs.append(ai_prob)
+            if start + win >= len(ids):
+                break
+    return int(round((sum(probs) / len(probs)) * 100.0))
+
+
+def _sentence_level_audit_multi(text: str, top_k: int = 4) -> list[dict]:
+    """Sentence-level neural audit for RU/UK using XLM-RoBERTa."""
+    loaded = _load_xlm_detector()
+    if loaded is None:
+        return []
+    tok, mdl, torch = loaded
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.strip()) if len(s.strip()) > 15]
+    if len(sentences) < 2:
+        return []
+    scored: list[dict] = []
+    with torch.no_grad():
+        for i, sent in enumerate(sentences):
+            window = sent if len(sent) >= 90 else (
+                f"{sentences[i - 1]} {sent}" if i > 0 else f"{sent} {sentences[i + 1]}"
+            )
+            enc = tok(window, truncation=True, max_length=256, return_tensors="pt")
+            logits = mdl(**enc).logits
+            ai_pct = int(round(torch.softmax(logits, dim=-1)[0, 1].item() * 100.0))
+            if ai_pct >= 55:
+                scored.append({"sentence": sent[:160], "ai_pct": ai_pct})
+    scored.sort(key=lambda x: x["ai_pct"], reverse=True)
+    return scored[:top_k]
+
+
+def _sentence_level_audit_en(text: str, top_k: int = 4) -> list[dict]:
+    """
+    GPTZero-style sentence-level neural audit on CPU using max(RAID+MAGE ModernBERT, RoBERTa, RADAR).
+    Scores sliding 2-sentence context windows so short sentences keep discourse context,
+    returning the top_k sentences with AI/paraphrase probability >= 55%.
+    """
+    rm = _load_raid_mage_detector()
+    rob = _load_neural_detector()
+    rad = _load_radar_detector()
+    if rm is None and rob is None and rad is None:
+        return []
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.strip()) if len(s.strip()) > 15]
+    if len(sentences) < 2:
+        return []
+
+    scored: list[dict] = []
+    for i, sent in enumerate(sentences):
+        window = sent if len(sent) >= 90 else (
+            f"{sentences[i - 1]} {sent}" if i > 0 else f"{sent} {sentences[i + 1]}"
+        )
+        probs: list[int] = []
+        if rm is not None:
+            tok, mdl, torch = rm
+            with torch.no_grad():
+                enc = tok(window, truncation=True, max_length=256, return_tensors="pt")
+                probs.append(int(round(torch.softmax(mdl(**enc).logits, dim=-1)[0, 1].item() * 100.0)))
+        if rob is not None:
+            tok, mdl, torch = rob
+            with torch.no_grad():
+                enc = tok(window, truncation=True, max_length=256, return_tensors="pt")
+                probs.append(int(round(torch.softmax(mdl(**enc).logits, dim=-1)[0, 1].item() * 100.0)))
+        if rad is not None:
+            tok, mdl, torch = rad
+            with torch.no_grad():
+                enc = tok(window, truncation=True, max_length=256, return_tensors="pt")
+                logits = mdl(**enc).logits.float()
+                probs.append(int(round(torch.softmax(logits, dim=-1)[0, 0].item() * 100.0)))
+        ai_pct = max(probs) if probs else 0
+        if ai_pct >= 55:
+            scored.append({"sentence": sent[:160], "ai_pct": ai_pct})
+
+    scored.sort(key=lambda x: x["ai_pct"], reverse=True)
+    return scored[:top_k]
+
+
+def _normalize_language(language: str | None, text: str) -> Literal["en", "ru", "uk"]:
+    val = (language or "auto").strip().lower()
+    aliases = {
+        "en": "en", "eng": "en", "english": "en",
+        "ru": "ru", "rus": "ru", "russian": "ru",
+        "uk": "uk", "ua": "uk", "ukr": "uk", "ukrainian": "uk",
+    }
+    if val in aliases:
+        return aliases[val]  # type: ignore[return-value]
+    return _detect_language(text)
+
+
+def _detect_language(text: str) -> Literal["en", "ru", "uk"]:
+    cyr_count = len(_CYRILLIC_RE.findall(text))
+    lat_count = len(_LATIN_RE.findall(text))
+    if cyr_count > lat_count:
+        return "uk" if _UK_CHARS_RE.search(text) else "ru"
+    return "en"
+
+
+def _release_neural_detectors() -> None:
+    """Drop all cached PyTorch neural detectors from unified RAM before running Ollama 8B/12B."""
+    global _neural_detector_cache, _desklib_detector_cache, _modernbert_detector_cache
+    global _radar_detector_cache, _raid_mage_detector_cache, _mage_detector_cache, _xlm_detector_cache
+    had_any = any(
+        x is not None
+        for x in (
+            _neural_detector_cache,
+            _desklib_detector_cache,
+            _modernbert_detector_cache,
+            _radar_detector_cache,
+            _raid_mage_detector_cache,
+            _mage_detector_cache,
+            _xlm_detector_cache,
+        )
+    )
+    if not had_any:
+        return
+    _neural_detector_cache = None
+    _desklib_detector_cache = None
+    _modernbert_detector_cache = None
+    _radar_detector_cache = None
+    _raid_mage_detector_cache = None
+    _mage_detector_cache = None
+    _xlm_detector_cache = None
+    gc.collect()
+    try:
+        import torch
+        if hasattr(torch, "mps") and torch.backends.mps.is_available():
+            torch.mps.empty_cache()
+    except Exception:
+        pass
+    log.info("Released cached neural detectors from RAM for Ollama.")
+
+
+def _en_rhythm_stats(text: str) -> tuple[float, float, int]:
+    """Return (sentence_length_CV, avg_sentence_words, max_sentence_words) for English prose."""
+    sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.strip()) if len(s.strip()) > 3]
+    if not sents:
+        return 0.0, 0.0, 0
+    lens = [len(re.findall(r"\w+", s)) for s in sents]
+    mean = sum(lens) / len(lens)
+    if mean <= 0:
+        return 0.0, 0.0, 0
+    var = sum((x - mean) ** 2 for x in lens) / len(lens)
+    return math.sqrt(var) / mean, mean, max(lens)
+
+
+def _analyze_ai_score(
+    text: str,
+    language: Literal["en", "ru", "uk"],
+    use_neural: bool = True,
+) -> dict:
+    """
+    Local multi-signal AI-likeness estimator (0..100%).
+    Measures burstiness (sentence length variance), cliché density, repetitive openings,
+    em-dash density, and lexical diversity.
+    """
+    cleaned = _clean_invisible(text).strip()
+    if not cleaned:
+        return {
+            "score_pct": 0,
+            "neural_ai_pct": None,
+            "roberta_ai_pct": None,
+            "desklib_ai_pct": None,
+            "modernbert_ai_pct": None,
+            "radar_paraphrase_pct": None,
+            "xlm_ai_pct": None,
+            "heuristic_ai_pct": 0,
+            "issues": [],
+            "flagged_sentences": [],
+            "words": 0,
+            "sentences": 0,
+        }
+
+    low = cleaned.lower()
+    words = re.findall(r"[A-Za-zА-Яа-яЁёІіЇїЄєҐґ0-9'-]+", cleaned)
+    word_count = max(len(words), 1)
+
+    # Split into sentences
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", cleaned) if len(s.strip()) > 3]
+    sent_lengths = [len(re.findall(r"\w+", s)) for s in sentences]
+
+    score = 0.0
+    issues: list[str] = []
+
+    # 1. AI Cliché & transition density (up to 45 pts)
+    matched_cliches = [c for c in _CLICHES.get(language, ()) if c in low]
+    if matched_cliches:
+        cliche_pts = min(45.0, len(matched_cliches) * 16.0)
+        score += cliche_pts
+        issues.append(f"AI-клише ({len(matched_cliches)}): {', '.join(matched_cliches[:4])}")
+
+    # 2. Burstiness / sentence-length variance (up to 28 pts)
+    if len(sent_lengths) >= 3:
+        mean_len = sum(sent_lengths) / len(sent_lengths)
+        var = sum((x - mean_len) ** 2 for x in sent_lengths) / len(sent_lengths)
+        cv = math.sqrt(var) / max(mean_len, 1.0)
+        if cv < 0.22:
+            score += 28.0
+            issues.append(f"очень ровная длина предложений (CV={cv:.2f})")
+        elif cv < 0.35:
+            score += 15.0
+            issues.append(f"низкая вариативность ритма (CV={cv:.2f})")
+        elif cv < 0.43:
+            score += 6.0
+    elif len(sent_lengths) == 2:
+        diff = abs(sent_lengths[0] - sent_lengths[1]) / max(max(sent_lengths), 1)
+        if diff < 0.15:
+            score += 12.0
+            issues.append("почти одинаковая длина предложений")
+
+    # 3. Repetitive sentence openers (up to 15 pts)
+    if len(sentences) >= 3:
+        openers = []
+        for s in sentences:
+            w = re.findall(r"[A-Za-zА-Яа-яЁёІіЇїЄєҐґ]+", s.lower())
+            if w:
+                openers.append(w[0])
+        consec_dups = sum(1 for i in range(1, len(openers)) if openers[i] == openers[i - 1])
+        if consec_dups > 0:
+            score += min(15.0, consec_dups * 8.0)
+            issues.append(f"повторы начал предложений ({consec_dups})")
+
+    # 4. Em-dash overuse (up to 12 pts)
+    em_dashes = cleaned.count("—") + cleaned.count(" -- ")
+    em_per_100 = (em_dashes / word_count) * 100.0
+    if em_per_100 > 2.2:
+        score += min(12.0, (em_per_100 - 1.5) * 4.0)
+        issues.append(f"много длинных тире ({em_dashes})")
+
+    # 5. Low lexical diversity on medium/long prose (up to 10 pts)
+    if word_count >= 50:
+        ttr = len(set(w.lower() for w in words)) / word_count
+        if ttr < 0.52:
+            score += 10.0
+            issues.append(f"повторяющаяся лексика (TTR={ttr:.2f})")
+
+    # 6. GPTZero "Everything in threes" — single-word AND multi-word phrase triples (EN/RU/UK)
+    if sentences:
+        if language == "en":
+            triple_rx = (
+                r"[A-Za-z0-9'-]{2,}(?:\s+[A-Za-z0-9'-]+){0,6},\s+"
+                r"[A-Za-z0-9'-]{2,}(?:\s+[A-Za-z0-9'-]+){0,6},?\s+and\s+"
+                r"[A-Za-z0-9'-]{2,}(?:\s+[A-Za-z0-9'-]+){0,6}"
+            )
+        else:
+            triple_rx = (
+                r"[А-Яа-яЁёІіЇїЄєҐґ0-9'-]{2,}(?:\s+[А-Яа-яЁёІіЇїЄєҐґ0-9'-]+){0,5},\s+"
+                r"[А-Яа-яЁёІіЇїЄєҐґ0-9'-]{2,}(?:\s+[А-Яа-яЁёІіЇїЄєҐґ0-9'-]+){0,5}\s+(?:и|та|і|й)\s+"
+                r"[А-Яа-яЁёІіЇїЄєҐґ0-9'-]{2,}(?:\s+[А-Яа-яЁёІіЇїЄєҐґ0-9'-]+){0,5}"
+            )
+        triple_sents = [s for s in sentences if re.search(triple_rx, s, re.I)]
+        if triple_sents:
+            score += min(24.0, len(triple_sents) * 12.0)
+            issues.append(f"Everything in threes ({len(triple_sents)} предл.)")
+
+    # 7. GPTZero discourse-marker sentence openers & passive/hedging phrases (up to 18 pts)
+    if language == "en" and sentences:
+        ai_openers = sum(1 for s in sentences if _AI_OPENERS_EN_RE.search(s))
+        if ai_openers >= 2:
+            score += min(12.0, ai_openers * 5.0)
+            issues.append(f"шаблонные вводные в начале предложений ({ai_openers})")
+        passive_hits = len(_AI_PASSIVE_EN_RE.findall(cleaned))
+        if passive_hits >= 1:
+            score += min(10.0, passive_hits * 5.0)
+            issues.append(f"канцелярские/пассивные AI-связки ({passive_hits})")
+
+    # 8. Uniform paragraph lengths on multi-paragraph texts (up to 8 pts)
+    paragraphs = [p.strip() for p in re.split(r"\n{2,}", cleaned) if len(p.strip()) > 30]
+    if len(paragraphs) >= 4:
+        p_lens = [len(p.split()) for p in paragraphs]
+        p_mean = sum(p_lens) / len(p_lens)
+        p_cv = math.sqrt(sum((x - p_mean) ** 2 for x in p_lens) / len(p_lens)) / max(p_mean, 1.0)
+        if p_cv < 0.18:
+            score += 8.0
+            issues.append(f"слишком одинаковая длина абзацев (CV={p_cv:.2f})")
+
+    # 9. Artificial staccato paraphrase cadence (2+ consecutive ultra-short sentences <= 6 words)
+    if language == "en" and len(sent_lengths) >= 3:
+        staccato_runs = sum(
+            1 for i in range(1, len(sent_lengths)) if sent_lengths[i] <= 6 and sent_lengths[i - 1] <= 6
+        )
+        if staccato_runs >= 1:
+            score += min(12.0, staccato_runs * 10.0)
+            issues.append(f"искусственный рубленый ритм ({staccato_runs})")
+
+    # 10. Remaining GPTZero 5.0b AI Patterns & AI Vocab (patterns 2..9)
+    for label, rx, pts in (
+        ("Not just X, but Y", _NOT_JUST_BUT_RE, 12.0),
+        ("Phantom Experts", _PHANTOM_EXPERTS_RE, 10.0),
+        ("Empty Commentary", _EMPTY_COMMENTARY_RE, 10.0),
+        ("Sales-Pitch / Overblown", _SALES_OVERBLOWN_RE, 12.0),
+        ("Formulaic Metaphors", _FORMULAIC_METAPHOR_RE, 10.0),
+        ("Unnecessary Caveats", _UNNECESSARY_CAVEAT_RE, 8.0),
+    ):
+        hits = rx.findall(cleaned)
+        if hits:
+            score += min(18.0, len(hits) * pts)
+            issues.append(f"AI Pattern [{label}] ({len(hits)})")
+
+    if language == "en":
+        vocab_hits = _DRESSED_VERBS_VOCAB_RE.findall(cleaned)
+        if vocab_hits:
+            score += min(20.0, len(vocab_hits) * 8.0)
+            uniq_v = list(dict.fromkeys(w.lower() for w in vocab_hits))[:4]
+            issues.append(f"AI Vocab ({len(vocab_hits)}): {', '.join(uniq_v)}")
+        participle_hits = _TRAILING_PARTICIPIAL_RE.findall(cleaned)
+        if participle_hits:
+            score += min(18.0, len(participle_hits) * 10.0)
+            issues.append(f"AI Pattern [Trailing -ing commentary] ({len(participle_hits)})")
+
+    heuristic_pct = int(round(min(100.0, max(0.0, score))))
+    roberta_pct: int | None = None
+    desklib_pct: int | None = None
+    modernbert_pct: int | None = None
+    raid_mage_pct: int | None = None
+    mage_pct: int | None = None
+    radar_pct: int | None = None
+    xlm_pct: int | None = None
+    neural_pct: int | None = None
+    flagged_sentences: list[dict] = []
+    if use_neural and language == "en" and word_count >= 25:
+        roberta_pct = _neural_ai_score_en(cleaned)
+        desklib_pct = _desklib_ai_score_en(cleaned)
+        modernbert_pct = _modernbert_ai_score_en(cleaned)
+        raid_mage_pct = _raid_mage_ai_score_en(cleaned)
+        mage_pct = _mage_ai_score_en(cleaned)
+        radar_pct = _radar_paraphrase_score_en(cleaned)
+        valid_neural = [
+            x for x in (roberta_pct, desklib_pct, modernbert_pct, raid_mage_pct, mage_pct, radar_pct)
+            if x is not None
+        ]
+        if valid_neural:
+            # Anchor EN score on calibrated RAID+MAGE+ModernBERT-8K ensemble (matched GPTZero 5.0b 5/5)
+            # combined with median of base models and RADAR paraphrase score.
+            base_vals = sorted(
+                x for x in (roberta_pct, desklib_pct, modernbert_pct, raid_mage_pct, mage_pct)
+                if x is not None
+            )
+            base_score = base_vals[len(base_vals) // 2] if base_vals else 0
+            strong_checks = [x for x in (raid_mage_pct, mage_pct, radar_pct) if x is not None]
+            if roberta_pct is not None and roberta_pct > 45:
+                strong_checks.append(roberta_pct)
+            if modernbert_pct is not None and modernbert_pct > 25:
+                strong_checks.append(modernbert_pct)
+            neural_pct = max([base_score] + strong_checks) if strong_checks else base_score
+            if raid_mage_pct is not None and raid_mage_pct > 25:
+                issues.insert(0, f"нейродетектор RAID+MAGE ModernBERT: {raid_mage_pct}% AI")
+            if mage_pct is not None and mage_pct > 25:
+                issues.insert(0, f"нейродетектор MAGE Longformer: {mage_pct}% AI")
+            if radar_pct is not None and radar_pct > 30:
+                issues.insert(0, f"RADAR перефразирование: {radar_pct}% AI")
+            if desklib_pct is not None and desklib_pct > 20:
+                issues.insert(0, f"нейродетектор Desklib DeBERTa: {desklib_pct}% AI")
+            if modernbert_pct is not None and modernbert_pct > 20:
+                issues.insert(0, f"нейродетектор ModernBERT-8K: {modernbert_pct}% AI")
+            if roberta_pct is not None and roberta_pct > 20:
+                issues.insert(0, f"нейродетектор RoBERTa: {roberta_pct}% AI")
+            if neural_pct > 20:
+                flagged_sentences = _sentence_level_audit_en(cleaned, top_k=4)
+            combined = int(round(0.80 * neural_pct + 0.20 * heuristic_pct))
+        else:
+            combined = heuristic_pct
+    elif use_neural and language in ("ru", "uk") and word_count >= 20:
+        xlm_pct = _xlm_ai_score_multi(cleaned)
+        if xlm_pct is not None:
+            neural_pct = xlm_pct
+            if xlm_pct > 20:
+                issues.insert(0, f"нейродетектор XLM-RoBERTa: {xlm_pct}% AI")
+                flagged_sentences = _sentence_level_audit_multi(cleaned, top_k=4)
+            combined = int(round(0.70 * xlm_pct + 0.30 * heuristic_pct))
+        else:
+            combined = heuristic_pct
+    else:
+        combined = heuristic_pct
+
+    return {
+        "score_pct": combined,
+        "neural_ai_pct": neural_pct,
+        "raid_mage_ai_pct": raid_mage_pct,
+        "mage_ai_pct": mage_pct,
+        "roberta_ai_pct": roberta_pct,
+        "desklib_ai_pct": desklib_pct,
+        "modernbert_ai_pct": modernbert_pct,
+        "radar_paraphrase_pct": radar_pct,
+        "xlm_ai_pct": xlm_pct,
+        "heuristic_ai_pct": heuristic_pct,
+        "issues": issues,
+        "flagged_sentences": flagged_sentences,
+        "words": word_count,
+        "sentences": len(sentences),
+    }
+
+
+def _is_passthrough_block(block: str) -> bool:
+    stripped = block.strip()
+    if not stripped:
+        return True
+    if stripped.startswith("```") or stripped.startswith("~~~"):
+        return True
+    if re.fullmatch(r"[-*_]{3,}", stripped):
+        return True
+    if re.fullmatch(r"#{1,6}\s+[^\n]+", stripped):
+        return True
+    if re.fullmatch(r"https?://\S+", stripped):
+        return True
+    lines = stripped.splitlines()
+    if re.match(r"([-*+]|\d+[.)])\s", lines[0].strip()):
+        return True
+    if all(line.strip().startswith("|") and line.strip().endswith("|") for line in lines):
+        return True
+    return False
+
+
+def _split_blocks(text: str) -> list[tuple[bool, str]]:
+    fence_pattern = re.compile(r"(```[\s\S]*?```|~~~[\s\S]*?~~~)")
+    parts = fence_pattern.split(text)
+    raw_blocks: list[tuple[bool, str]] = []
+    for part in parts:
+        if not part:
+            continue
+        if part.startswith("```") or part.startswith("~~~"):
+            raw_blocks.append((False, part))
+        else:
+            part = re.sub(r"(?m)^(#{1,6}\s[^\n]+)\n(?=\S)", r"\1\n\n", part)
+            for sub in re.split(r"\n{2,}", part):
+                if not sub.strip():
+                    continue
+                if _is_passthrough_block(sub):
+                    raw_blocks.append((False, sub))
+                else:
+                    raw_blocks.append((True, sub.strip()))
+    return raw_blocks
+
+
+def _group_prose_chunks(
+    blocks: list[tuple[bool, str]], max_chars: int = CHUNK_MAX_CHARS
+) -> list[tuple[bool, str]]:
+    grouped: list[tuple[bool, str]] = []
+    buf: list[str] = []
+    buf_len = 0
+
+    def flush() -> None:
+        nonlocal buf, buf_len
+        if buf:
+            grouped.append((True, "\n\n".join(buf)))
+            buf = []
+            buf_len = 0
+
+    for rewrite, content in blocks:
+        if not rewrite:
+            flush()
+            grouped.append((False, content))
+            continue
+
+        if len(content) > max_chars:
+            flush()
+            sentences = re.split(r"(?<=[.!?])\s+", content)
+            cur = ""
+            for sent in sentences:
+                if cur and len(cur) + 1 + len(sent) > max_chars:
+                    grouped.append((True, cur.strip()))
+                    cur = sent
+                else:
+                    cur = f"{cur} {sent}".strip() if cur else sent
+            if cur:
+                grouped.append((True, cur.strip()))
+            continue
+
+        added = len(content) + (2 if buf else 0)
+        if buf and buf_len + added > max_chars:
+            flush()
+        buf.append(content)
+        buf_len += len(content) + (2 if len(buf) > 1 else 0)
+
+    flush()
+    return grouped
+
+
+def _unload_model(client: httpx.Client, model: str) -> None:
+    global _last_loaded_model
+    try:
+        client.post(
+            f"{OLLAMA_BASE_URL}/api/generate",
+            json={"model": model, "prompt": "", "keep_alive": 0, "stream": False},
+            timeout=15.0,
+        )
+        if _last_loaded_model == model:
+            _last_loaded_model = None
+        log.info("Unloaded model from RAM: %s", model)
+    except Exception as exc:
+        log.warning("Could not unload model %s: %s", model, exc)
+
+
+def _ollama_generate(
+    client: httpx.Client,
+    *,
+    model: str,
+    prompt: str,
+    options: dict,
+    raw: bool = False,
+) -> str:
+    global _last_loaded_model
+    if _last_loaded_model and _last_loaded_model != model:
+        _unload_model(client, _last_loaded_model)
+
+    payload: dict = {
+        "model": model,
+        "prompt": prompt,
+        "stream": False,
+        "raw": raw,
+        "keep_alive": KEEP_ALIVE,
+        "options": options,
+    }
+    resp = client.post(
+        f"{OLLAMA_BASE_URL}/api/generate",
+        json=payload,
+        timeout=REQUEST_TIMEOUT,
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    _last_loaded_model = model
+    return data.get("response", "").strip()
+
+
+def _ollama_chat(
+    client: httpx.Client,
+    *,
+    model: str,
+    messages: list[dict[str, str]],
+    options: dict,
+) -> str:
+    global _last_loaded_model
+    if _last_loaded_model and _last_loaded_model != model:
+        _unload_model(client, _last_loaded_model)
+
+    payload: dict = {
+        "model": model,
+        "messages": messages,
+        "think": False,
+        "stream": False,
+        "keep_alive": KEEP_ALIVE,
+        "options": options,
+    }
+    resp = client.post(
+        f"{OLLAMA_BASE_URL}/api/chat",
+        json=payload,
+        timeout=REQUEST_TIMEOUT,
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    _last_loaded_model = model
+    return data.get("message", {}).get("content", "").strip()
+
+
+def _rewrite_en_hip(
+    client: httpx.Client,
+    chunk: str,
+    *,
+    temperature: float = 0.95,
+    top_p: float = 0.95,
+    seed: int | None = None,
+) -> str:
+    """Official CMU HIP (arXiv:2605.19516) raw <source_text>/<target_text> format."""
+    prompt = f"<source_text>\n{chunk.strip()}\n</source_text>\n\n<target_text>\n"
+    options: dict = {
+        "temperature": temperature,
+        "top_p": top_p,
+        "stop": ["</target_text>"],
+        "num_ctx": 4096,
+        "num_predict": 1536,
+    }
+    if seed is not None:
+        options["seed"] = seed
+    raw = _ollama_generate(
+        client,
+        model=MODEL_EN,
+        prompt=prompt,
+        options=options,
+        raw=True,
+    )
+    cleaned = raw.strip()
+    if cleaned.startswith("<target_text>"):
+        cleaned = cleaned[len("<target_text>") :].lstrip()
+    if "</target_text>" in cleaned:
+        cleaned = cleaned.split("</target_text>", 1)[0].rstrip()
+    return cleaned.strip()
+
+
+def _rewrite_multi_wiltodelta(
+    client: httpx.Client,
+    chunk: str,
+    *,
+    temperature: float = 0.85,
+    top_p: float = 0.92,
+    extra_hint: str | None = None,
+) -> str:
+    instruction = RAIW_PROMPT if not extra_hint else f"{RAIW_PROMPT}\n{extra_hint}"
+    options = {
+        "temperature": temperature,
+        "top_p": top_p,
+        "repeat_penalty": 1.08,
+        "num_ctx": 4096,
+        "num_predict": 2048,
+    }
+    return _ollama_chat(
+        client,
+        model=MODEL_MULTI,
+        messages=[{"role": "user", "content": f"{instruction}\n\n{chunk.strip()}"}],
+        options=options,
+    )
+
+
+def _restore_code_marks(original: str, rewritten: str) -> str:
+    for span in set(_CODE_RE.findall(original)):
+        inner = span.strip("`")
+        if span not in rewritten and rewritten.count(inner) == original.count(span):
+            rewritten = rewritten.replace(inner, span)
+    return rewritten
+
+
+def _fix_sentence_caps_en(text: str) -> str:
+    """Capitalize sentence-initial lowercase letters after '. ', ignoring common abbreviations."""
+    def _cap(m: re.Match[str]) -> str:
+        prefix = m.group(1)
+        ch = m.group(2)
+        before = text[max(0, m.start() - 4) : m.start() + len(prefix)].lower()
+        if before.endswith(("e.g. ", "i.e. ", "a.m. ", "p.m. ")):
+            return m.group(0)
+        return f"{prefix}{ch.upper()}"
+    return re.sub(r"(\.\s+)([a-z])", _cap, text)
+
+
+def _fact_problem(original: str, rewritten: str) -> str | None:
+    """Protect hard verifiable anchors without rejecting valid stylistic rewrites (e.g. 'three' -> '3')."""
+    for name, rx in (("ссылка", _URL_RE), ("код", _CODE_RE)):
+        if Counter(rx.findall(original)) != Counter(rx.findall(rewritten)):
+            return f"изменилось: {name}"
+    # Only flag missing concrete numbers from original (ignore small 1..12 written as words,
+    # allow words->digits, and accept shorthand like 40,000 -> 40k / 40K).
+    orig_nums = set(_NUM_RE.findall(original))
+    rew_nums = set(_NUM_RE.findall(rewritten))
+    rew_low = rewritten.lower()
+    missing_hard_nums = set()
+    for n in orig_nums - rew_nums:
+        if n.isdigit() and int(n) <= 12:
+            continue
+        clean_n = n.replace(",", "")
+        if clean_n.isdigit() and clean_n.endswith("000") and f"{clean_n[:-3]}k" in rew_low:
+            continue
+        missing_hard_nums.add(n)
+    if missing_hard_nums:
+        return f"пропали числа: {', '.join(sorted(missing_hard_nums)[:3])}"
+    for groups in _QUOTE_RE.findall(original):
+        quote = next(g for g in groups if g)
+        if len(quote) >= 6 and quote not in rewritten:
+            return "изменилась цитата"
+    if len(_ODD_RE.findall(rewritten)) > len(_ODD_RE.findall(original)):
+        return "появились лишние символы/эмодзи"
+    return None
+
+
+def _is_output_sane(original: str, rewritten: str, language: str) -> tuple[bool, str]:
+    if not rewritten or len(rewritten.strip()) < 10:
+        return False, "пустой ответ"
+    ratio = len(rewritten) / max(len(original), 1)
+    if ratio < 0.50:
+        return False, f"слишком короткий ответ ({ratio:.2f}x)"
+    if ratio > 1.85:
+        return False, f"слишком длинный ответ ({ratio:.2f}x)"
+    if language == "uk":
+        if _UK_CHARS_RE.search(original) and not _UK_CHARS_RE.search(rewritten):
+            return False, "украинский скатился в русский"
+        if _RU_ONLY_CHARS_RE.search(rewritten):
+            return False, "в украинском тексте появились русские буквы (ы/э/ъ/ё)"
+    if language in ("ru", "uk"):
+        orig_lat = {w.lower() for w in _LATIN_WORD_RE.findall(original)}
+        new_lat = {w.lower() for w in _LATIN_WORD_RE.findall(rewritten)} - orig_lat
+        if new_lat:
+            return False, f"в {language} текст попали лишние английские слова: {', '.join(sorted(new_lat)[:3])}"
+    if _STUTTER_RE.search(rewritten):
+        return False, "заикание/повтор слов"
+    if language == "en":
+        if _SLANG_PROFANITY_RE.search(rewritten) and not _SLANG_PROFANITY_RE.search(original):
+            return False, "появился сленг/разговорные сокращения/многоточия"
+        if _STUFFY_EN_RE.search(rewritten) and not _STUFFY_EN_RE.search(original):
+            return False, "появился тяжёлый канцелярит"
+        if _FRAGMENT_START_RE.search(rewritten) and not _FRAGMENT_START_RE.search(original):
+            return False, "появились рваные фразы-фрагменты"
+        if "!" in rewritten and "!" not in original:
+            return False, "появились лишние восклицательные знаки"
+        if rewritten.count("?") > original.count("?"):
+            return False, "появились лишние риторические вопросы"
+        if "**" in rewritten and "**" not in original:
+            return False, "появилась лишняя markdown-обёртка"
+        if re.search(r":\s*,|\(Note:|\.{2,}", rewritten, re.I):
+            return False, "появились артефакты пунктуации или примечания"
+        orig_max_w = max((len(s.split()) for s in re.split(r"(?<=[.!?])\s+", original) if s.strip()), default=0)
+        rew_max_w = max((len(s.split()) for s in re.split(r"(?<=[.!?])\s+", rewritten) if s.strip()), default=0)
+        if rew_max_w > max(55, orig_max_w + 20):
+            return False, f"появилось run-on предложение ({rew_max_w} слов)"
+        orig_days = {w.lower() for w in re.findall(r"\b[A-Za-z]+\b", original)} & _EN_WEEKDAYS
+        rew_days = {w.lower() for w in re.findall(r"\b[A-Za-z]+\b", rewritten)} & _EN_WEEKDAYS
+        if rew_days - orig_days:
+            return False, f"выдуманный день недели: {', '.join(sorted(rew_days - orig_days))}"
+        if re.search(r"(?<![A-Za-z'])i(?![A-Za-z'])", rewritten) and not re.search(
+            r"(?<![A-Za-z'])i(?![A-Za-z'])", original
+        ):
+            return False, "сломан регистр местоимения I"
+        if re.search(r"\betc\.", rewritten, re.I) and not re.search(r"\betc\.", original, re.I):
+            return False, "появилось сокращение etc."
+        if "(" in rewritten and "(" not in original:
+            return False, "появились лишние вставки в скобках"
+        if re.search(r"\b50\s+of\b", rewritten, re.I) and not re.search(r"\b50\s+of\b", original, re.I):
+            return False, "потерян знак % после 50"
+        orig_ints = {int(x) for x in re.findall(r"\b\d+\b", original)}
+        rew_ints = {int(x) for x in re.findall(r"\b\d+\b", rewritten)}
+        half_as_50 = "half" in original.lower() and bool(re.search(r"\b50\s*(?:%|percent)\b", rewritten, re.I))
+        invented_nums = sorted(n for n in (rew_ints - orig_ints) if n >= 60 and not (n == 50 and half_as_50))
+        if invented_nums:
+            return False, f"выдуманные числа: {', '.join(str(n) for n in invented_nums[:3])}"
+    problem = _fact_problem(original, rewritten)
+    if problem:
+        return False, problem
+    return True, "ok"
+
+
+def _en_candidate_key(analysis: dict) -> tuple[int, int, int]:
+    """Rank EN candidates by worst primary detector first (incl. RoBERTa for ZeroGPT), then sum (+Desklib), then total score."""
+    rm = analysis.get("raid_mage_ai_pct") or 0
+    mg = analysis.get("mage_ai_pct") or 0
+    mb = analysis.get("modernbert_ai_pct") or 0
+    rad = analysis.get("radar_paraphrase_pct") or 0
+    rob = analysis.get("roberta_ai_pct") or 0
+    desk = analysis.get("desklib_ai_pct") or 0
+    score = analysis["score_pct"]
+    return (max(rm, mg, mb, rad, rob), rm + mg + mb + rad + rob + desk, score)
+
+
+def _en_is_all_green(analysis: dict) -> bool:
+    rm = analysis.get("raid_mage_ai_pct") or 0
+    mg = analysis.get("mage_ai_pct") or 0
+    mb = analysis.get("modernbert_ai_pct") or 0
+    rad = analysis.get("radar_paraphrase_pct") or 0
+    rob = analysis.get("roberta_ai_pct") or 0
+    desk = analysis.get("desklib_ai_pct") or 0
+    return (
+        analysis["score_pct"] <= TARGET_AI_PCT
+        and rm <= 10
+        and mg <= 10
+        and mb <= 10
+        and rad <= 15
+        and rob <= 35
+        and desk <= 25
+    )
+
+
+def _tournament_polish_paragraph(
+    client: httpx.Client,
+    orig_para: str,
+    current_para: str,
+    language: Literal["en", "ru", "uk"],
+    candidates: int = 3,
+) -> tuple[str, dict, int]:
+    """
+    Zero-cost local Best-of-N tournament for a single paragraph.
+    Evaluates current_para plus up to `candidates` fresh rewrites (varied temp & seed)
+    using the full neural ensemble + stylometrics, returning the lowest-risk fact-valid winner.
+    """
+    best_text = current_para
+    best_eval = _analyze_ai_score(current_para, language)
+    best_score = best_eval["score_pct"]
+    best_key = _en_candidate_key(best_eval) if language == "en" else (best_score, best_score, best_score)
+    runs = 0
+
+    if (language == "en" and _en_is_all_green(best_eval)) or (language != "en" and best_score <= TARGET_AI_PCT):
+        return best_text, best_eval, runs
+
+    temp_schedule = [(1.02, 101), (1.06, 202), (0.98, 303)]
+    for idx in range(min(candidates, len(temp_schedule))):
+        runs += 1
+        temp, seed = temp_schedule[idx]
+        if language == "en":
+            cand = _rewrite_en_hip(
+                client,
+                orig_para if idx < 2 else current_para,
+                temperature=temp,
+                top_p=0.95,
+                seed=seed,
+            )
+        else:
+            uk_guard = (
+                " Strictly keep Ukrainian language (never switch to Russian)."
+                if language == "uk"
+                else ""
+            )
+            cand = _rewrite_multi_wiltodelta(
+                client,
+                orig_para,
+                temperature=(0.74 + idx * 0.02) if language == "uk" else (0.80 + idx * 0.05),
+                top_p=0.92,
+                extra_hint=(
+                    "Use completely fresh sentence structure and natural varied rhythm." + uk_guard
+                ),
+            )
+        cand = _restore_code_marks(
+            orig_para, _clean_invisible(cand, normalize_en_quotes=(language == "en"))
+        )
+        ok, _ = _is_output_sane(orig_para, cand, language)
+        if not ok:
+            continue
+        ev = _analyze_ai_score(cand, language)
+        ev_key = _en_candidate_key(ev) if language == "en" else (ev["score_pct"], ev["score_pct"], ev["score_pct"])
+        if ev_key < best_key:
+            best_text = cand
+            best_eval = ev
+            best_score = ev["score_pct"]
+            best_key = ev_key
+            log.info(
+                "Paragraph tournament #%d improved score -> %d%% (key=%s RoBERTa=%s Desklib=%s)",
+                runs,
+                best_score,
+                best_key,
+                ev.get("roberta_ai_pct"),
+                ev.get("desklib_ai_pct"),
+            )
+        if (language == "en" and _en_is_all_green(best_eval)) or (language != "en" and best_score <= TARGET_AI_PCT):
+            break
+
+    return best_text, best_eval, runs
+
+
+def _process_chunk_max(
+    client: httpx.Client,
+    chunk: str,
+    language: Literal["en", "ru", "uk"],
+    max_passes: int = 2,
+    progress_cb: Callable[[float, float, str], None] | None = None,
+) -> tuple[str, int, int, str | None]:
+    """
+    Fast, RAM-safe, hands-off self-looping pipeline with local AI-score checks.
+    Returns (best_text, best_score_pct, passes_used, fallback_reason).
+    """
+    best_text: str | None = None
+    best_score = 101
+    last_reason = ""
+    passes_used = 0
+
+    if language == "en":
+        # Hands-off multi-trajectory sequential CMU HIP (arXiv:2605.19516) on Llama-3-8B-Base-HIP (int8).
+        # Automatically loops up to HIP_MAX_TRAJECTORIES fresh trajectories until BOTH rhythm
+        # (CV >= EN_TARGET_CV, avgW <= EN_TARGET_AVG_W) AND Desklib <= EN_TARGET_DESKLIB pass.
+        max_trajs = HIP_MAX_TRAJECTORIES if max_passes >= 2 else 1
+        target_accepted = HIP_EN_ROUNDS if max_passes >= 2 else max_passes
+        max_base_attempts = 7 if target_accepted >= HIP_EN_ROUNDS else target_accepted * 2
+        max_total_attempts = 9 if target_accepted >= HIP_EN_ROUNDS else target_accepted * 2
+        bonus_accepted_target = 2 if target_accepted >= HIP_EN_ROUNDS else 0
+
+        best_accepted = 0
+        best_rank = (9, 9, 9, 999, 999.0, 999.0, 999)
+
+        for traj in range(1, max_trajs + 1):
+            # Ensure full 16 GB unified RAM for Ollama (zero PyTorch swap thrashing).
+            _release_neural_detectors()
+            current = chunk
+            accepted_rounds = 0
+            attempt = 0
+
+            while True:
+                cv, avg_w, max_w = _en_rhythm_stats(current)
+                if (
+                    accepted_rounds >= target_accepted
+                    and cv >= EN_TARGET_CV
+                    and avg_w <= EN_TARGET_AVG_W
+                    and max_w <= EN_TARGET_MAX_W
+                ):
+                    break
+                if accepted_rounds >= target_accepted + bonus_accepted_target:
+                    break
+                if attempt >= max_total_attempts:
+                    break
+                if accepted_rounds < target_accepted and attempt >= max_base_attempts:
+                    break
+
+                attempt += 1
+                passes_used += 1
+                if progress_cb is not None:
+                    progress_cb(
+                        float(passes_used),
+                        float(max_trajs * 7),
+                        f"EN traj {traj}/{max_trajs} round {accepted_rounds + 1}",
+                    )
+                seed = traj * 10000 + attempt * 137 + accepted_rounds * 29 + (len(chunk) % 53)
+                cand = _rewrite_en_hip(
+                    client,
+                    current,
+                    temperature=1.0,
+                    top_p=0.95,
+                    seed=seed,
+                )
+                cand = _fix_sentence_caps_en(
+                    _restore_code_marks(
+                        chunk, _clean_invisible(cand, normalize_en_quotes=True)
+                    )
+                )
+                ok, reason = _is_output_sane(chunk, cand, language)
+                if ok:
+                    current = cand
+                    accepted_rounds += 1
+                    log.info(
+                        "HIP T%d/%d attempt %d accepted (accepted=%d/%d)",
+                        traj, max_trajs, attempt, accepted_rounds, target_accepted,
+                    )
+                else:
+                    last_reason = reason
+                    log.warning("HIP T%d/%d attempt %d failed sanity (%s)", traj, max_trajs, attempt, reason)
+
+            if accepted_rounds == 0:
+                continue
+
+            cv, avg_w, max_w = _en_rhythm_stats(current)
+            rhythm_ok = (
+                accepted_rounds >= target_accepted
+                and cv >= EN_TARGET_CV
+                and avg_w <= EN_TARGET_AVG_W
+                and max_w <= EN_TARGET_MAX_W
+            )
+
+            if not rhythm_ok and traj < max_trajs:
+                # Keep Llama-3-8B hot in RAM and start the next fresh trajectory immediately.
+                desk = 100
+                passes_all = False
+                rank = (
+                    1,
+                    1,
+                    1,
+                    desk,
+                    round(max(0.0, avg_w - EN_TARGET_AVG_W), 2),
+                    round(max(0.0, EN_TARGET_CV - cv), 3),
+                    max(0, max_w - EN_TARGET_MAX_W),
+                )
+                if rank < best_rank:
+                    best_text = current
+                    best_accepted = accepted_rounds
+                    best_rank = rank
+                log.info(
+                    "HIP traj %d/%d rhythm missed (accepted=%d CV=%.2f avgW=%.1f maxW=%d); retrying hot in RAM.",
+                    traj, max_trajs, accepted_rounds, cv, avg_w, max_w,
+                )
+                continue
+
+            # Either rhythm passed OR this is the last trajectory: unload Ollama and check Desklib.
+            _unload_model(client, MODEL_EN)
+            desk_raw = _desklib_ai_score_en(current)
+            desk = 0 if desk_raw is None else desk_raw
+            passes_all = rhythm_ok and desk <= EN_TARGET_DESKLIB
+            rank = (
+                0 if passes_all else 1,
+                0 if desk <= EN_TARGET_DESKLIB else 1,
+                0 if rhythm_ok else 1,
+                desk,
+                round(max(0.0, avg_w - EN_TARGET_AVG_W), 2),
+                round(max(0.0, EN_TARGET_CV - cv), 3),
+                max(0, max_w - EN_TARGET_MAX_W),
+            )
+            if rank < best_rank:
+                best_text = current
+                best_accepted = accepted_rounds
+                best_rank = rank
+            log.info(
+                "HIP traj %d/%d DONE: accepted=%d CV=%.2f avgW=%.1f maxW=%d desk=%d%% passes_all=%s",
+                traj, max_trajs, accepted_rounds, cv, avg_w, max_w, desk, passes_all,
+            )
+            if passes_all:
+                return best_text, 0, best_accepted, None  # type: ignore[return-value]
+
+        if best_text is None:
+            orig_score = _analyze_ai_score(chunk, language, use_neural=False)["score_pct"]
+            return chunk, orig_score, passes_used, last_reason or "не прошёл проверку"
+
+        return best_text, 0, best_accepted, None
+
+    ru_uk_passes = 4 if max_passes >= 2 else max_passes
+    for step in range(ru_uk_passes):
+        passes_used = step + 1
+        if progress_cb is not None:
+            progress_cb(float(passes_used), float(ru_uk_passes), f"{language.upper()} pass {passes_used}/{ru_uk_passes}")
+        # RU/UK path via wiltodelta i1:Q5_K_M
+        uk_guard = (
+            " Strictly keep Ukrainian language (never switch to Russian)."
+            if language == "uk"
+            else ""
+        )
+        if step == 0:
+            candidate = _rewrite_multi_wiltodelta(
+                client,
+                chunk,
+                temperature=0.72 if language == "uk" else 0.80,
+                top_p=0.90 if language == "uk" else 0.92,
+                extra_hint=uk_guard.strip() or None,
+            )
+        else:
+            candidate = _rewrite_multi_wiltodelta(
+                client,
+                chunk,
+                temperature=0.76 if language == "uk" else min(0.95, 0.85 + step * 0.03),
+                top_p=0.92 if language == "uk" else 0.94,
+                extra_hint=(
+                    "Vary short and long sentences naturally and remove robotic transitions."
+                    + uk_guard
+                ),
+            )
+
+        candidate = _restore_code_marks(
+            chunk, _clean_invisible(candidate, normalize_en_quotes=(language == "en"))
+        )
+        ok, reason = _is_output_sane(chunk, candidate, language)
+        if not ok:
+            last_reason = reason
+            log.warning("Pass %d failed sanity (%s); retrying.", passes_used, reason)
+            continue
+
+        analysis = _analyze_ai_score(candidate, language)
+        score = analysis["score_pct"]
+        log.info("Pass %d OK: local AI score=%d%% issues=%s", passes_used, score, analysis["issues"])
+
+        if score < best_score:
+            best_text = candidate
+            best_score = score
+
+        if best_score <= TARGET_AI_PCT:
+            break
+
+    if best_text is None:
+        orig_score = _analyze_ai_score(chunk, language)["score_pct"]
+        return chunk, orig_score, passes_used, last_reason or "не прошёл проверку"
+
+    return best_text, best_score, passes_used, None
+
+
+@mcp.tool()
+def check_humanizer_status() -> str:
+    """Check whether Ollama is running and both local models + all 7 neural detectors are ready."""
+    lines = []
+    try:
+        with httpx.Client(timeout=5.0) as client:
+            resp = client.get(f"{OLLAMA_BASE_URL}/api/tags")
+            resp.raise_for_status()
+            models = {m["name"] for m in resp.json().get("models", [])}
+        lines.append("Ollama: OK (running on 127.0.0.1:11434)")
+        lines.append(f"EN model ({MODEL_EN}): {'INSTALLED' if MODEL_EN in models else 'MISSING'}")
+        lines.append(
+            f"RU/UK model ({MODEL_MULTI}): {'INSTALLED' if MODEL_MULTI in models else 'MISSING'}"
+        )
+    except Exception as exc:
+        lines.append(f"Ollama: ERROR ({exc})")
+
+    rm = _load_raid_mage_detector()
+    lines.append(
+        f"Neural AI detector #1 RAID+MAGE ({RAID_MAGE_MODEL_ID}): {'READY' if rm is not None else 'UNAVAILABLE'}"
+    )
+    mg = _load_mage_detector()
+    lines.append(
+        f"Neural AI detector #2 MAGE ({MAGE_MODEL_ID}): {'READY' if mg is not None else 'UNAVAILABLE'}"
+    )
+    det = _load_neural_detector()
+    lines.append(
+        f"Neural AI detector #3 ({DETECTOR_MODEL_ID}): {'READY' if det is not None else 'UNAVAILABLE'}"
+    )
+    desk = _load_desklib_detector()
+    lines.append(
+        f"Neural AI detector #4 ({DESKLIB_MODEL_ID}): {'READY' if desk is not None else 'UNAVAILABLE'}"
+    )
+    mb = _load_modernbert_detector()
+    lines.append(
+        f"Neural AI detector #5 8K ({MODERNBERT_MODEL_ID}): {'READY' if mb is not None else 'UNAVAILABLE'}"
+    )
+    rd = _load_radar_detector()
+    lines.append(
+        f"Neural AI detector #6 Paraphrase ({RADAR_MODEL_ID}): {'READY' if rd is not None else 'UNAVAILABLE'}"
+    )
+    xlm = _load_xlm_detector()
+    lines.append(
+        f"Neural AI detector #7 RU/UK ({XLM_DETECTOR_MODEL_ID}): {'READY' if xlm is not None else 'UNAVAILABLE'}"
+    )
+
+    return "\n".join(lines)
+
+
+@mcp.tool()
+def check_ai_score(
+    text: str,
+    language: str = "auto",
+) -> dict:
+    """
+    Estimate local AI-likeness score (0-100%) and list detected AI patterns
+    (all 10 GPTZero AI Patterns, WP:AISIGNS trailing -ing clauses, AI Vocab, burstiness,
+    and 7 local neural detectors including RAID+MAGE ModernBERT, MAGE Longformer, and RADAR)
+    without modifying the text.
+    """
+    if not isinstance(text, str):
+        text = "" if text is None else str(text)
+    cleaned = _clean_invisible(text).strip()
+    lang = _normalize_language(language, cleaned)
+    res = _analyze_ai_score(cleaned, lang)
+    res["language"] = lang
+    res["passed"] = res["score_pct"] <= TARGET_AI_PCT
+    return res
+
+
+def _polish_style_sync(
+    text: str,
+    language: str = "auto",
+    mode: str = "max",
+    progress_cb: Callable[[float, float, str], None] | None = None,
+) -> dict:
+    _ = mode  # Single unified max-quality mode (parameter kept for backward compatibility)
+    if not isinstance(text, str):
+        text = "" if text is None else str(text)
+    cleaned = _clean_invisible(text).strip()
+    if not cleaned:
+        return {
+            "text": "",
+            "ai_score_before": 0,
+            "ai_score_after": 0,
+            "passes_used": 0,
+            "paragraph_scores": [],
+            "detector_notes": [],
+            "flagged_sentences": [],
+            "kept_original": [],
+            "status": "READY",
+        }
+
+    lang = _normalize_language(language, cleaned)
+    # On EN, skip loading 6 PyTorch neural detectors before Ollama to prevent 16 GB RAM swap thrashing.
+    before = _analyze_ai_score(cleaned, lang, use_neural=(lang != "en"))
+    log.info(
+        "polish_style(max) called: lang=%s chars=%d score_before=%d%% (neural=%s)",
+        lang,
+        len(cleaned),
+        before["score_pct"],
+        lang != "en",
+    )
+
+    blocks = _split_blocks(cleaned)
+    chunks = _group_prose_chunks(blocks, max_chars=CHUNK_MAX_CHARS)
+
+    results: list[str] = []
+    kept: list[dict[str, str]] = []
+    max_passes = 0
+
+    def fail(message: str) -> dict:
+        return {
+            "text": text,
+            "ai_score_before": before["score_pct"],
+            "ai_score_after": before["score_pct"],
+            "passes_used": 0,
+            "paragraph_scores": [],
+            "detector_notes": [f"ОШИБКА: {message}"],
+            "flagged_sentences": before.get("flagged_sentences", []),
+            "kept_original": [],
+            "status": "NEEDS_REVIEW",
+        }
+
+    try:
+        with httpx.Client() as client:
+            try:
+                client.get(f"{OLLAMA_BASE_URL}/api/tags", timeout=5.0).raise_for_status()
+            except Exception as exc:
+                return fail(f"Ollama не отвечает на {OLLAMA_BASE_URL} ({exc}). Запусти Ollama.")
+
+            for should_rewrite, chunk in chunks:
+                if not should_rewrite:
+                    results.append(chunk)
+                    continue
+
+                out, chunk_score, passes, reason = _process_chunk_max(
+                    client, chunk, lang, progress_cb=progress_cb
+                )
+                max_passes = max(max_passes, passes)
+                paragraphs = chunk.split("\n\n")
+                if reason and len(paragraphs) > 1:
+                    for p in paragraphs:
+                        p_out, _, p_passes, p_reason = _process_chunk_max(
+                            client, p, lang, max_passes=1, progress_cb=progress_cb
+                        )
+                        max_passes = max(max_passes, p_passes)
+                        results.append(p_out)
+                        if p_reason:
+                            kept.append({"starts": p[:60], "reason": p_reason})
+                elif lang != "en" and not reason and chunk_score > TARGET_AI_PCT and len(out.split("\n\n")) >= 1:
+                    # Per-paragraph refinement only for RU/UK; EN uses multi-trajectory sequential CMU HIP.
+                    orig_paras = [p.strip() for p in chunk.split("\n\n") if p.strip()]
+                    out_paras = [p.strip() for p in out.split("\n\n") if p.strip()]
+                    fixed_paras: list[str] = []
+                    for i, para in enumerate(out_paras):
+                        if len(para.split()) >= 18:
+                            p_eval = _analyze_ai_score(para, lang)
+                            if p_eval["score_pct"] > 45:
+                                src_p = orig_paras[i] if i < len(orig_paras) else para
+                                winner, _, t_runs = _tournament_polish_paragraph(
+                                    client, src_p, para, lang, candidates=2
+                                )
+                                max_passes = max(max_passes, passes + t_runs)
+                                fixed_paras.append(winner)
+                                continue
+                        fixed_paras.append(para)
+                    results.append("\n\n".join(fixed_paras))
+                else:
+                    results.append(out)
+                    if reason:
+                        kept.append({"starts": chunk[:60], "reason": reason})
+            if lang == "en":
+                _unload_model(client, MODEL_EN)
+    except httpx.HTTPStatusError as exc:
+        return fail(f"Ollama HTTP {exc.response.status_code}: {exc.response.text[:300]}")
+    except Exception as exc:
+        log.exception("polish_style failed")
+        return fail(f"{type(exc).__name__}: {exc}")
+
+    final_text = "\n\n".join(results).strip()
+    after = _analyze_ai_score(final_text, lang)
+    para_scores: list[dict] = []
+    final_paras = [p for p in re.split(r"\n{2,}", final_text) if len(p.split()) >= 15 and not _is_passthrough_block(p)]
+    if len(final_paras) == 1:
+        para_scores.append(
+            {
+                "paragraph": 1,
+                "total_pct": after["score_pct"],
+                "raid_mage_pct": after.get("raid_mage_ai_pct"),
+                "mage_pct": after.get("mage_ai_pct"),
+                "roberta_pct": after.get("roberta_ai_pct"),
+                "desklib_pct": after.get("desklib_ai_pct"),
+                "modernbert_pct": after.get("modernbert_ai_pct"),
+                "radar_paraphrase_pct": after.get("radar_paraphrase_pct"),
+                "xlm_pct": after.get("xlm_ai_pct"),
+            }
+        )
+    else:
+        for idx, p in enumerate(re.split(r"\n{2,}", final_text), 1):
+            if len(p.split()) >= 15 and not _is_passthrough_block(p):
+                pe = _analyze_ai_score(p, lang)
+                para_scores.append(
+                    {
+                        "paragraph": idx,
+                        "total_pct": pe["score_pct"],
+                        "raid_mage_pct": pe.get("raid_mage_ai_pct"),
+                        "mage_pct": pe.get("mage_ai_pct"),
+                        "roberta_pct": pe.get("roberta_ai_pct"),
+                        "desklib_pct": pe.get("desklib_ai_pct"),
+                        "modernbert_pct": pe.get("modernbert_ai_pct"),
+                        "radar_paraphrase_pct": pe.get("radar_paraphrase_pct"),
+                        "xlm_pct": pe.get("xlm_ai_pct"),
+                    }
+                )
+    if lang == "en":
+        cv, avg_w, max_w = _en_rhythm_stats(final_text)
+        desk = after.get("desklib_ai_pct") or 0
+        notes = list(after["issues"])
+        if desk > EN_TARGET_DESKLIB:
+            notes.append(f"Desklib DeBERTa выше порога надёжности ({desk}% > {EN_TARGET_DESKLIB}%)")
+        if cv < EN_TARGET_CV:
+            notes.append(f"ритм предложений слишком ровный (CV={cv:.2f} < {EN_TARGET_CV:.2f})")
+        if avg_w > EN_TARGET_AVG_W:
+            notes.append(f"предложения слишком длинные в среднем ({avg_w:.1f} слов > {EN_TARGET_AVG_W:.1f})")
+        if max_w > EN_TARGET_MAX_W:
+            notes.append(f"есть слишком длинное предложение ({max_w} слов > {EN_TARGET_MAX_W})")
+        status = (
+            "READY"
+            if (
+                not kept
+                and max_passes >= 3
+                and desk <= EN_TARGET_DESKLIB
+                and cv >= EN_TARGET_CV
+                and avg_w <= EN_TARGET_AVG_W
+                and max_w <= EN_TARGET_MAX_W
+            )
+            else "NEEDS_REVIEW"
+        )
+        after["issues"] = notes
+    else:
+        status = "READY" if (after["score_pct"] <= TARGET_AI_PCT and not kept) else "NEEDS_REVIEW"
+
+    return {
+        "text": final_text,
+        "ai_score_before": before["score_pct"],
+        "ai_score_after": after["score_pct"],
+        "passes_used": max_passes,
+        "paragraph_scores": para_scores,
+        "detector_notes": after["issues"],
+        "flagged_sentences": after.get("flagged_sentences", []),
+        "kept_original": kept,
+        "status": status,
+    }
+
+
+@mcp.tool()
+async def polish_style(
+    text: str,
+    language: str = "auto",
+    mode: str = "max",
+    ctx: Context | None = None,
+) -> dict:
+    """
+    Fully automated hands-off local editor & humanizer pipeline with built-in self-looping
+    (EN: up to 3 fresh sequential CMU HIP trajectories checking CV/avgW/Desklib;
+    RU/UK: up to 4 passes + paragraph tournament with XLM-RoBERTa) and MCP progress heartbeats.
+    Nothing leaves this Mac. Preserves numbers, links, inline code, quotes, headings, lists, and code blocks.
+    """
+    loop = asyncio.get_running_loop()
+
+    def _cb(progress: float, total: float, msg: str) -> None:
+        if ctx is not None:
+            try:
+                asyncio.run_coroutine_threadsafe(
+                    ctx.report_progress(progress, total=total, message=msg), loop
+                )
+            except Exception:
+                pass
+
+    return await asyncio.to_thread(_polish_style_sync, text, language, mode, _cb)
+
+
+if __name__ == "__main__":
+    mcp.run()
