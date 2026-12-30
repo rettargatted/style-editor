@@ -104,10 +104,10 @@ Ask the person for confirmation before modifying any global configuration file.
    ```bash
    claude mcp add -s user style-editor -e HF_HUB_OFFLINE=1 -- "$REPO_DIR/.venv/bin/python" "$REPO_DIR/server.py"
    ```
-2. Merge `"MCP_TOOL_TIMEOUT": "900000"` (15 min) under `"env"` in `~/.claude/settings.json` — keep every existing key intact:
+2. Merge `"MCP_TOOL_TIMEOUT": "1800000"` (30 min; use `"3600000"` for very long multi-page documents) under `"env"` in `~/.claude/settings.json` — keep every existing key intact:
    ```json
    "env": {
-     "MCP_TOOL_TIMEOUT": "900000"
+     "MCP_TOOL_TIMEOUT": "1800000"
    }
    ```
 3. Append the fenced prompt block from `$REPO_DIR/CLAUDE_INSTRUCTIONS.md` to the end of `~/.claude/CLAUDE.md` (create the file if missing).

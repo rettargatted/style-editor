@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline unit tests for style-editor MCP schema, short-text passthrough, and semantic/style guards."""
+"""Offline unit tests for style-editor MCP schema, any-length humanization, and semantic/style guards."""
 
 from __future__ import annotations
 
@@ -30,20 +30,110 @@ class TestMCPSchema(unittest.TestCase):
         self.assertNotIn("ctx", props)
 
 
-class TestShortTextPassthrough(unittest.TestCase):
-    def test_short_ru_passes_untouched_without_ollama(self) -> None:
-        text = "Набор правил ставится за 2 минуты."
-        with mock.patch.object(server, "_ollama_generate", side_effect=AssertionError("Ollama must not run")):
-            res = server._polish_style_sync(text, language="auto", mode="max")
-        self.assertEqual(res["text"], text)
+class TestAnyLengthHumanization(unittest.TestCase):
+    def test_short_ru_is_humanized_not_bypassed(self) -> None:
+        orig = "Набор правил ставится за 2 минуты."
+        rewritten = "Правила устанавливаются за 2 минуты без лишних шагов."
+        fake_resp = mock.MagicMock()
+        fake_resp.raise_for_status.return_value = None
+        fake_client = mock.MagicMock()
+        fake_client.__enter__.return_value = fake_client
+        fake_client.__exit__.return_value = False
+        fake_client.get.return_value = fake_resp
+
+        with (
+            mock.patch.object(server.httpx, "Client", return_value=fake_client),
+            mock.patch.object(server, "_ollama_chat", return_value=rewritten) as m_chat,
+            mock.patch.object(server, "_unload_model"),
+            mock.patch.object(
+                server,
+                "_analyze_ai_score",
+                return_value={"score_pct": 0, "issues": [], "flagged_sentences": []},
+            ),
+        ):
+            res = server._polish_style_sync(orig, language="ru", mode="max")
+
+        m_chat.assert_called()
+        self.assertEqual(res["text"], rewritten)
+        self.assertIn("2", res["text"])
         self.assertEqual(res["status"], "READY")
 
-    def test_short_en_passes_untouched_without_ollama(self) -> None:
-        text = "The configuration script finishes in about 2 minutes and keeps your existing settings safe."
-        with mock.patch.object(server, "_ollama_generate", side_effect=AssertionError("Ollama must not run")):
-            res = server._polish_style_sync(text, language="en", mode="max")
-        self.assertEqual(res["text"], text)
+    def test_short_en_is_humanized_not_bypassed(self) -> None:
+        orig = "The setup script finishes in 2 minutes and keeps settings safe."
+        variants = [
+            "The setup script runs in 2 minutes and keeps your settings safe.",
+            "Your settings remain safe while this setup script finishes in 2 minutes.",
+            "In 2 minutes, the setup script finishes and keeps all settings safe.",
+            "This setup script wraps up in 2 minutes and keeps settings safe.",
+            "The setup script finishes in just 2 minutes, keeping settings safe.",
+        ]
+        rewritten = variants[-1]
+        fake_resp = mock.MagicMock()
+        fake_resp.raise_for_status.return_value = None
+        fake_client = mock.MagicMock()
+        fake_client.__enter__.return_value = fake_client
+        fake_client.__exit__.return_value = False
+        fake_client.get.return_value = fake_resp
+
+        with (
+            mock.patch.object(server.httpx, "Client", return_value=fake_client),
+            mock.patch.object(server, "_rewrite_en_hip", side_effect=variants) as m_hip,
+            mock.patch.object(server, "_unload_model"),
+            mock.patch.object(server, "_desklib_ai_score_en", return_value=0),
+            mock.patch.object(
+                server,
+                "_analyze_ai_score",
+                return_value={
+                    "score_pct": 0,
+                    "issues": [],
+                    "flagged_sentences": [],
+                    "raid_mage_ai_pct": 0,
+                    "mage_ai_pct": 0,
+                    "modernbert_ai_pct": 0,
+                    "radar_paraphrase_pct": 0,
+                    "roberta_ai_pct": 0,
+                    "desklib_ai_pct": 0,
+                },
+            ),
+        ):
+            res = server._polish_style_sync(orig, language="en", mode="max")
+
+        self.assertGreaterEqual(m_hip.call_count, 5)
+        self.assertEqual(res["text"], rewritten)
+        self.assertIn("2", res["text"])
         self.assertEqual(res["status"], "READY")
+
+    def test_en_rhythm_ok_handles_short_and_long_differently(self) -> None:
+        short = "Setup wraps up in 2 minutes. Your config stays untouched."
+        ok_short, _, _, _, n_short = server._en_rhythm_ok(short, accepted_rounds=5, target_accepted=5)
+        self.assertEqual(n_short, 2)
+        self.assertTrue(ok_short)
+
+        # 3+ sentences / >=35 words with flat uniform lengths must fail CV check
+        flat = (
+            "The system checks each input sentence carefully during every single processing cycle before output. "
+            "The engine rewrites each input paragraph carefully during every single processing cycle before output. "
+            "The server audits each input passage carefully during every single processing cycle before output."
+        )
+        ok_flat, cv_flat, _, _, n_flat = server._en_rhythm_ok(flat, accepted_rounds=5, target_accepted=5)
+        self.assertGreaterEqual(n_flat, 3)
+        self.assertGreaterEqual(len(flat.split()), 35)
+        self.assertLess(cv_flat, server.EN_TARGET_CV)
+        self.assertFalse(ok_flat)
+
+    def test_prose_list_humanized_while_short_checklist_passthrough(self) -> None:
+        prose_list = (
+            "- Automated local checks preserve exact numbers and technical identifiers across every rewrite.\n"
+            "- Isolated code blocks remain completely untouched during iterative language model passes."
+        )
+        self.assertFalse(server._is_passthrough_block(prose_list))
+        items = server._split_prose_list(prose_list)
+        self.assertIsNotNone(items)
+        self.assertEqual(len(items), 2)
+        self.assertEqual(items[0][0], "- ")
+
+        short_checklist = "- Install Python\n- Start Ollama\n- Run tests"
+        self.assertTrue(server._is_passthrough_block(short_checklist))
 
 
 class TestFactProtection(unittest.TestCase):
@@ -74,6 +164,13 @@ class TestOutputSanityGuards(unittest.TestCase):
     def test_blocks_hallucinated_first_person_en(self) -> None:
         orig = "Automated checks protect exact numbers and keep technical documentation consistent across releases."
         rew = "I think automated checks protect exact numbers and keep my technical documentation consistent across releases."
+        ok, reason = server._is_output_sane(orig, rew, "en")
+        self.assertFalse(ok)
+        self.assertIn("первого лица", reason)
+
+    def test_blocks_hallucinated_first_person_plural_we_en(self) -> None:
+        orig = "Store owners spend half the workweek checking supplier invoices and answering delivery emails."
+        rew = "We all know store owners spend half our workweek checking supplier invoices and answering delivery emails."
         ok, reason = server._is_output_sane(orig, rew, "en")
         self.assertFalse(ok)
         self.assertIn("первого лица", reason)

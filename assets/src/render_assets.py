@@ -626,8 +626,8 @@ PIPELINES = {
                 "num": "01",
                 "tag": "Filter",
                 "title": "Intake",
-                "desc": "Texts under 40 words or 240 chars pass through untouched. Code blocks, URLs, headings, and tables stay isolated.",
-                "foot": "passthrough < 2 ms",
+                "desc": "Any text length goes through full humanization (zero bypass). Code blocks, URLs, headings, and tables stay isolated.",
+                "foot": "zero bypass · prose lists too",
             },
             {
                 "num": "02",
@@ -640,7 +640,7 @@ PIPELINES = {
                 "num": "03",
                 "tag": "Local LLM",
                 "title": "Rewrite",
-                "desc": "EN runs CMU HIP Llama-3-8B across 5+ sequential rounds (up to 2 trajectories). RU/UK uses RAIW-12B tournament.",
+                "desc": "EN runs CMU HIP Llama-3-8B across 5+ rounds (up to 5 trajectories). RU/UK runs up to 8 RAIW-12B passes + tournament.",
                 "foot": "arXiv:2605.19516",
             },
             {
@@ -668,8 +668,8 @@ PIPELINES = {
                 "num": "01",
                 "tag": "Фильтр",
                 "title": "Приём",
-                "desc": "Тексты короче 40 слов или 240 знаков проходят без изменений. Код, ссылки, заголовки и таблицы изолируются.",
-                "foot": "пропуск < 2 мс",
+                "desc": "Текст любой длины проходит полную гуманизацию без пропусков. Код, ссылки, заголовки и таблицы изолируются.",
+                "foot": "без пропусков · и списки",
             },
             {
                 "num": "02",
@@ -682,7 +682,7 @@ PIPELINES = {
                 "num": "03",
                 "tag": "Локальная LLM",
                 "title": "Перезапись",
-                "desc": "EN: CMU HIP Llama-3-8B (5+ раундов, до 2 траекторий). RU/UK: RAIW-12B с турниром абзацев при мягкой температуре.",
+                "desc": "EN: CMU HIP Llama-3-8B (5+ раундов, до 5 траекторий). RU/UK: до 8 проходов RAIW-12B + турнир абзацев.",
                 "foot": "arXiv:2605.19516",
             },
             {
@@ -710,8 +710,8 @@ PIPELINES = {
                 "num": "01",
                 "tag": "Фільтр",
                 "title": "Прийом",
-                "desc": "Тексти коротші за 40 слів або 240 символів проходять без змін. Код, посилання, заголовки й таблиці ізолюються.",
-                "foot": "пропуск < 2 мс",
+                "desc": "Текст будь-якої довжини проходить повну гуманізацію без пропусків. Код, посилання, заголовки й таблиці ізолюються.",
+                "foot": "без пропусків · і списки",
             },
             {
                 "num": "02",
@@ -724,7 +724,7 @@ PIPELINES = {
                 "num": "03",
                 "tag": "Локальна LLM",
                 "title": "Перезапис",
-                "desc": "EN: CMU HIP Llama-3-8B (5+ раундів, до 2 траєкторій). RU/UK: RAIW-12B із турніром абзаців і м’якою температурою.",
+                "desc": "EN: CMU HIP Llama-3-8B (5+ раундів, до 5 траєкторій). RU/UK: до 8 проходів RAIW-12B + турнір абзаців.",
                 "foot": "arXiv:2605.19516",
             },
             {

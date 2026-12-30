@@ -44,25 +44,26 @@ Everything runs locally on your own hardware via [Ollama](https://ollama.com/dow
 | Russian & Ukrainian engine | `RAIW-12B` Q5_K_M + `XLM-RoBERTa` tournament | Often weak or mistranslated |
 | Local AI-detector auditing | **7 offline neural detectors** | None or single opaque score |
 | Fact, code & number protection | Deterministic guards + Markdown block isolation | Frequently drops digits or code |
-| Short-reply safety | `<40 words` pass untouched in `<2 ms` | Often distorts short answers |
+| Short-reply & list coverage | **Zero bypass:** any length + prose bullets humanized | Often ignores lists or distorts short answers |
 | Automatic RAM cleanup | Releases detector & Ollama memory on exit | Not applicable |
 
 ## The difference in practice
 
 | Case | Frequent issue with naive rewriters | With `style-editor` |
 |---|---|---|
-| Long EN essay or report | Stiff rhythm, AI clichés (`delve`, `seamless`, lists of three) | Sequential CMU HIP loop (5+ accepted rounds, up to 2 trajectories) targeting natural rhythm and low detector scores |
-| Short 1–3 sentence reply | Rewrites `"Setup takes 2 minutes."` into `"takes a couple minutes"` | Returns the exact original untouched in `<2 ms` (`MIN_REWRITE_WORDS = 40`, `MIN_REWRITE_CHARS = 240`) |
+| Long EN essay or report | Stiff rhythm, AI clichés (`delve`, `seamless`, lists of three) | Sequential CMU HIP loop (5+ accepted rounds, up to 5 trajectories) + calibrated EN detector gate + original-anchored repair |
+| Short 1–2 sentence text | Either bypassed completely or rewritten into sloppy guesses | Zero bypass: still humanized through 5+ HIP rounds (EN) or up to 8 passes (RU/UK) with strict fact guards |
+| Prose bullet / numbered lists | Left untouched as raw AI text inside Markdown lists | Items with `>= 6` words are humanized with exact list prefixes preserved; short checklists stay untouched |
 | Numbers, units, URLs & code | Drops digits, breaks inline code or Markdown tables | Protects URLs, code, quotes, headings, tables, and every digit `>= 2` (allows exact spelled-out forms like `2` → `two`) |
 | Hallucinations & sloppy tone | Invents `"I think..."`, adds emojis (`🔥`, `:)`), repeats sentences | 9 deterministic guards reject 1st-person drift, Unicode emojis, text emoticons, duplicate sentences, proper-noun loss, and UK→RU slips |
 | 16 GB RAM laptop | PyTorch detectors + Ollama LLM compete and swap | Drops detector caches before calling Ollama, unloads Ollama before final audit, clears all `7/7` caches before returning |
 
 ## How it works
 
-<p align="center"><img src="assets/pipeline-en.png" alt="Five-stage pipeline: 01 Intake (under 40 words passthrough), 02 RAM Prep (release detector cache), 03 Rewrite (CMU HIP Llama-3-8B or RAIW-12B), 04 9 Guards (fact and style checks), 05 Audit & Free (7 offline detectors, clear all caches)." width="100%"></p>
+<p align="center"><img src="assets/pipeline-en.png" alt="Five-stage pipeline: 01 Intake (any length humanized, code and tables isolated), 02 RAM Prep (release detector cache), 03 Rewrite (CMU HIP Llama-3-8B or RAIW-12B), 04 9 Guards (fact and style checks), 05 Audit & Free (7 offline detectors, clear all caches)." width="100%"></p>
 
-1. **English (`en`):** `hip-llama3-8b:latest` (`int8`, ~9.0 GB) — built locally from ungated [`NousResearch/Meta-Llama-3-8B`](https://huggingface.co/NousResearch/Meta-Llama-3-8B) + official CMU HIP adapter [`YixuanEvenXu/Llama-3-8B-HIP-adapter`](https://huggingface.co/YixuanEvenXu/Llama-3-8B-HIP-adapter) (*"Base Models Look Human To AI Detectors"*, [`arXiv:2605.19516`](https://arxiv.org/abs/2605.19516)). Runs up to 5 accepted sequential rounds (+1 bonus max, up to 2 trajectories) with MCP progress heartbeats so clients never time out.
-2. **Russian & Ukrainian (`ru` / `uk`):** [`hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M`](https://huggingface.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF) (~8.5 GB) — runs up to 4 conservative passes (`temp 0.55–0.68`) plus a paragraph tournament guided by multilingual `XLM-RoBERTa` and strict same-language checks.
+1. **English (`en`):** `hip-llama3-8b:latest` (`int8`, ~9.0 GB) — built locally from ungated [`NousResearch/Meta-Llama-3-8B`](https://huggingface.co/NousResearch/Meta-Llama-3-8B) + official CMU HIP adapter [`YixuanEvenXu/Llama-3-8B-HIP-adapter`](https://huggingface.co/YixuanEvenXu/Llama-3-8B-HIP-adapter) (*"Base Models Look Human To AI Detectors"*, [`arXiv:2605.19516`](https://arxiv.org/abs/2605.19516)). Runs relentless sequential rounds (5+ accepted, up to 1 bonus, up to **5** trajectories) with a GPTZero/ZeroGPT-calibrated gate (`Desklib`, `RAID+MAGE`, `RoBERTa`), original-anchored paragraph repair, and MCP progress heartbeats.
+2. **Russian & Ukrainian (`ru` / `uk`):** [`hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M`](https://huggingface.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF) (~8.5 GB) — runs up to **8** progressive passes (`temp 0.55–0.77`, alternating chaining from best valid output) plus a paragraph tournament on any paragraph scoring `> 10%`, guided by multilingual `XLM-RoBERTa`.
 
 <a id="seven-offline-detectors"></a>
 ### Seven offline neural detectors
@@ -203,9 +204,10 @@ Full breakdown of reads, writes, downloads, and removal: [SECURITY.md](SECURITY.
 <details>
 <summary><b>How fast is it?</b></summary>
 
-- Short replies (`<40 words` / `<240 chars`): **`<2 ms`** (returned untouched).
-- Full EN rewrite on Apple M4 (16 GB unified RAM): typically **3–12 minutes** for 5+ CMU HIP rounds and final audit.
-- Full RU/UK rewrite: typically **1–4 minutes** depending on paragraph count.
+- Short 1–2 sentence texts: now fully humanized (no bypass) — typically **30–120 s** (EN) or **15–60 s** (RU/UK).
+- Full EN essay on Apple M4 (16 GB unified RAM): typically **3–18 minutes** depending on how many trajectories are needed for all 6 detectors to pass green.
+- Full RU/UK text: typically **1–6 minutes** depending on length and paragraph tournament passes.
+- For very long multi-page documents, raise `MCP_TOOL_TIMEOUT` to `1800000`–`3600000` ms (30–60 min).
 
 </details>
 
@@ -218,7 +220,8 @@ Full breakdown of reads, writes, downloads, and removal: [SECURITY.md](SECURITY.
 | `STYLE_EDITOR_MODEL_EN` | `hip-llama3-8b:latest` | English Ollama model name |
 | `STYLE_EDITOR_MODEL_MULTI` | `hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M` | RU/UK Ollama model |
 | `STYLE_EDITOR_HIP_ROUNDS` | `5` | Target accepted sequential HIP rounds |
-| `STYLE_EDITOR_MAX_TRAJECTORIES` | `2` | Max fresh trajectories before returning best candidate |
+| `STYLE_EDITOR_MAX_TRAJECTORIES` | `5` | Max fresh EN trajectories before returning best candidate |
+| `STYLE_EDITOR_MULTI_PASSES` | `8` | Max progressive RU/UK passes |
 
 </details>
 
