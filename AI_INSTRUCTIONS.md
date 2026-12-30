@@ -23,7 +23,7 @@ Whenever I ask you to write, rewrite, edit, or prepare finished prose (an essay,
 
 2. Automatic `polish_style` pass:
    - Call `polish_style(text, language="auto")` immediately without asking for confirmation.
-   - Any text length and prose bullet lists are processed locally with fact/number guards, rhythm checks, and 7 offline neural detectors (`HF_HUB_OFFLINE=1`).
+   - Any text length and prose bullet lists are processed locally via a **Batched Hot-Ollama Wave Engine** (up to 6 EN waves × 2 trajectories = 12, or 20 RU/UK passes) with fact/number guards and calibrated offline neural detectors (`HF_HUB_OFFLINE=1`; skips 7.5s `Desklib` load on `< 80`-word EN fragments, uses a 3-round fast path on short bullets, and exits early once the full document passes green). It loops across waves automatically until `READY`.
    - If the first call returns `status == "NEEDS_REVIEW"` and `detector_notes` has no `ОШИБКА:` line, silently call `polish_style` once more and keep the cleaner, lower-risk output (never loop endlessly).
 
 3. Output rules:

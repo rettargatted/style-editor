@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import itertools
 import sys
 import unittest
 from pathlib import Path
@@ -77,7 +78,7 @@ class TestAnyLengthHumanization(unittest.TestCase):
 
         with (
             mock.patch.object(server.httpx, "Client", return_value=fake_client),
-            mock.patch.object(server, "_rewrite_en_hip", side_effect=variants) as m_hip,
+            mock.patch.object(server, "_rewrite_en_hip", side_effect=itertools.cycle(variants)) as m_hip,
             mock.patch.object(server, "_unload_model"),
             mock.patch.object(server, "_desklib_ai_score_en", return_value=0),
             mock.patch.object(
@@ -102,6 +103,314 @@ class TestAnyLengthHumanization(unittest.TestCase):
         self.assertEqual(res["text"], rewritten)
         self.assertIn("2", res["text"])
         self.assertEqual(res["status"], "READY")
+
+    def test_en_wave_retries_until_ready_instead_of_returning_needs_review(self) -> None:
+        orig = "The setup script finishes in 2 minutes and keeps settings safe."
+        variants_w1 = [
+            "The setup script runs in 2 minutes and keeps your settings safe.",
+            "Your settings remain safe while this setup script finishes in 2 minutes.",
+            "In 2 minutes, the setup script finishes and keeps all settings safe.",
+            "This setup script wraps up in 2 minutes and keeps settings safe.",
+            "The setup script finishes in just 2 minutes, keeping settings safe.",
+        ]
+        variants_w2 = [
+            "Setup runs in 2 minutes while every setting stays safe and intact.",
+            "Your settings stay safe as the setup script completes in 2 minutes.",
+            "In 2 minutes the setup script completes and preserves all settings safely.",
+            "This setup script finishes in 2 minutes, keeping every setting safe.",
+            "Settings stay safe because the setup script finishes in 2 minutes.",
+        ]
+        # Each wave runs 2 trajectories x 5 rounds = 10 calls; use cycle/list across wave 1 & wave 2
+        call_counter = {"n": 0}
+
+        def fake_hip(client, chunk, **kwargs):
+            i = call_counter["n"]
+            call_counter["n"] += 1
+            pool = variants_w1 if i < 10 else variants_w2
+            return pool[i % len(pool)]
+
+        eval_counter = {"n": 0}
+
+        def fake_score(
+            text,
+            lang,
+            use_neural=True,
+            fast_en_only=False,
+            calibrated_en_only=False,
+            skip_desklib=False,
+        ):
+            if not use_neural:
+                return {"score_pct": 10, "issues": [], "flagged_sentences": []}
+            eval_counter["n"] += 1
+            # Wave 1 candidates fail calibrated detectors; Wave 2 passes green!
+            if eval_counter["n"] <= 2:
+                return {
+                    "score_pct": 65,
+                    "issues": ["high"],
+                    "flagged_sentences": [],
+                    "raid_mage_ai_pct": 70,
+                    "roberta_ai_pct": 60,
+                    "desklib_ai_pct": 65,
+                }
+            return {
+                "score_pct": 5,
+                "issues": [],
+                "flagged_sentences": [],
+                "raid_mage_ai_pct": 4,
+                "roberta_ai_pct": 6,
+                "desklib_ai_pct": 5,
+            }
+
+        fake_resp = mock.MagicMock()
+        fake_resp.raise_for_status.return_value = None
+        fake_client = mock.MagicMock()
+        fake_client.__enter__.return_value = fake_client
+        fake_client.__exit__.return_value = False
+        fake_client.get.return_value = fake_resp
+
+        with (
+            mock.patch.object(server.httpx, "Client", return_value=fake_client),
+            mock.patch.object(server, "_rewrite_en_hip", side_effect=fake_hip),
+            mock.patch.object(server, "_unload_model"),
+            mock.patch.object(server, "_analyze_ai_score", side_effect=fake_score),
+        ):
+            res = server._polish_style_sync(orig, language="en", mode="max")
+
+        self.assertGreater(call_counter["n"], 10, "Wave 2 must run automatically after Wave 1 fails!")
+        self.assertEqual(res["status"], "READY")
+
+    def test_short_en_skips_desklib_in_calibrated_audit(self) -> None:
+        short = "This workflow saves remote teams time and preserves every key metric in 2 minutes."
+        with (
+            mock.patch.object(server, "_neural_ai_score_en", return_value=10),
+            mock.patch.object(server, "_raid_mage_ai_score_en", return_value=18),
+            mock.patch.object(server, "_desklib_ai_score_en", return_value=95) as m_desk,
+        ):
+            ev = server._analyze_ai_score(
+                short,
+                "en",
+                use_neural=True,
+                calibrated_en_only=True,
+                skip_desklib=True,
+            )
+
+        m_desk.assert_not_called()
+        self.assertIsNone(ev["desklib_ai_pct"])
+        self.assertEqual(ev["raid_mage_ai_pct"], 18)
+        self.assertEqual(ev["roberta_ai_pct"], 10)
+        self.assertTrue(server._en_is_all_green(ev, short_en=True))
+        self.assertLess(ev["score_pct"], 30)
+
+    def test_all_green_en_not_rejected_by_avg_sentence_length(self) -> None:
+        # 55-word 3-sentence paragraph with varied CV (~0.52) but high avg_w (>19.5)
+        orig = (
+            "Short teams run faster. "
+            "Careful local automation handles repetitive invoice checks and tracks warehouse stock levels reliably across expanding retail stores. "
+            "Managers keep accurate cash flow numbers ready before placing large seasonal supplier orders every single week without manual spreadsheet updates."
+        )
+        variants = [
+            "Small teams work faster. Careful local automation runs repetitive invoice checks and monitors warehouse stock levels accurately across growing retail locations. Managers retain reliable cash flow numbers before submitting large seasonal supplier orders each week without constant spreadsheet updates.",
+            "Small teams move faster. Careful local automation runs repetitive invoice checks and tracks warehouse stock levels reliably across growing retail stores. Managers keep accurate cash flow numbers ready before placing large seasonal supplier orders each week without manual spreadsheet edits.",
+            "Small teams act faster. Careful local automation handles repetitive invoice checks and tracks warehouse stock levels steadily across expanding retail shops. Managers hold reliable cash flow numbers before issuing large seasonal supplier orders each week without manual spreadsheet changes.",
+            "Small teams run better. Careful local automation completes repetitive invoice checks and monitors warehouse stock levels cleanly across expanding retail stores. Managers keep solid cash flow numbers ready before sending large seasonal supplier orders each week without manual spreadsheet edits.",
+            "Small teams move smoothly. Careful local automation handles repetitive invoice checks and tracks warehouse stock levels accurately across expanding retail shops. Managers hold clear cash flow numbers ready before placing large seasonal supplier orders each week without manual spreadsheet updates.",
+        ]
+        fake_resp = mock.MagicMock()
+        fake_resp.raise_for_status.return_value = None
+        fake_client = mock.MagicMock()
+        fake_client.__enter__.return_value = fake_client
+        fake_client.__exit__.return_value = False
+        fake_client.get.return_value = fake_resp
+
+        with (
+            mock.patch.object(server.httpx, "Client", return_value=fake_client),
+            mock.patch.object(server, "_rewrite_en_hip", side_effect=itertools.cycle(variants)) as m_hip,
+            mock.patch.object(server, "_unload_model"),
+            mock.patch.object(
+                server,
+                "_analyze_ai_score",
+                return_value={
+                    "score_pct": 10,
+                    "issues": [],
+                    "flagged_sentences": [],
+                    "raid_mage_ai_pct": 2,
+                    "roberta_ai_pct": 1,
+                    "desklib_ai_pct": 13,
+                },
+            ),
+        ):
+            res = server._polish_style_sync(orig, language="en", mode="max")
+
+        self.assertEqual(res["status"], "READY")
+        self.assertLessEqual(m_hip.call_count, 10, "Should finish in Wave 1 without extra waves")
+
+    def test_preserve_terminal_punct_restores_missing_period(self) -> None:
+        orig = "This workflow helps remote teams prepare consistent reports in 2 minutes."
+        self.assertEqual(
+            server._preserve_terminal_punct(orig, "Remote teams prepare consistent reports in 2 minutes"),
+            "Remote teams prepare consistent reports in 2 minutes.",
+        )
+        self.assertEqual(
+            server._preserve_terminal_punct(orig, "Remote teams prepare consistent reports in 2 minutes."),
+            "Remote teams prepare consistent reports in 2 minutes.",
+        )
+        self.assertEqual(
+            server._preserve_terminal_punct(orig, "Can remote teams prepare reports in 2 minutes?"),
+            "Can remote teams prepare reports in 2 minutes?",
+        )
+
+    def test_full_doc_green_exits_wave_early_even_if_short_bullet_noisy(self) -> None:
+        orig = (
+            "Small retail shops lose management time to repetitive back-office tasks every week. "
+            "Store managers spend hours matching supplier invoices against bank statements and replying to buyer messages.\n\n"
+            "## Key Risks\n\n"
+            "- Shared inventory spreadsheets break down quickly once a retailer expands past 2 locations.\n"
+            "- Delayed stock counts cause warehouses to run out of top items before Thursday afternoon."
+        )
+        para_rew = [
+            "Retail shops waste time. Store managers spend hours each week matching supplier invoices against bank statements and replying to buyer messages.",
+            "Small stores lose hours. Store managers spend long afternoons matching supplier invoices against bank statements and answering buyer emails.",
+            "Local shops waste hours. Managers spend much of each week checking supplier invoices against bank records and replying to buyers.",
+            "Retail teams lose time. Managers spend half their workweek reconciling supplier invoices against bank statements and replying to buyer messages.",
+            "Small shops lose time. Store managers spend hours every week comparing supplier invoices against bank statements and answering buyer emails.",
+        ]
+        b1_rew = [
+            "Shared inventory spreadsheets fail quickly after a retailer opens more than 2 locations.",
+            "Shared stock spreadsheets break fast once a retailer grows past 2 store locations.",
+            "Inventory spreadsheets shared by teams break quickly past 2 retail store locations.",
+        ]
+        b2_rew = [
+            "Slow stock counts leave warehouses short of popular items before Thursday afternoon.",
+            "Delayed inventory counts make warehouses run low on top goods before Thursday afternoon.",
+            "Late stock counts cause warehouses to miss top items before Thursday afternoon.",
+        ]
+        counters = {"p": 0, "b1": 0, "b2": 0}
+
+        def fake_hip(client, chunk, **kwargs):
+            if "spreadsheets" in chunk.lower() or "spreadsheet" in chunk.lower():
+                v = b1_rew[counters["b1"] % len(b1_rew)]
+                counters["b1"] += 1
+                return v
+            if "stock counts" in chunk.lower() or "inventory counts" in chunk.lower():
+                v = b2_rew[counters["b2"] % len(b2_rew)]
+                counters["b2"] += 1
+                return v
+            v = para_rew[counters["p"] % len(para_rew)]
+            counters["p"] += 1
+            return v
+
+        def fake_score(
+            text,
+            lang,
+            use_neural=True,
+            fast_en_only=False,
+            calibrated_en_only=False,
+            skip_desklib=False,
+        ):
+            if not use_neural:
+                return {"score_pct": 12, "issues": [], "flagged_sentences": []}
+            # Combined document passes ALL calibrated detectors cleanly; individual short units score noisy.
+            if "\n\n" in text:
+                return {
+                    "score_pct": 8,
+                    "issues": [],
+                    "flagged_sentences": [],
+                    "raid_mage_ai_pct": 6,
+                    "roberta_ai_pct": 4,
+                    "desklib_ai_pct": 11,
+                }
+            return {
+                "score_pct": 70,
+                "issues": ["noisy short unit"],
+                "flagged_sentences": [],
+                "raid_mage_ai_pct": 80,
+                "roberta_ai_pct": 65,
+                "desklib_ai_pct": None if skip_desklib else 85,
+            }
+
+        fake_resp = mock.MagicMock()
+        fake_resp.raise_for_status.return_value = None
+        fake_client = mock.MagicMock()
+        fake_client.__enter__.return_value = fake_client
+        fake_client.__exit__.return_value = False
+        fake_client.get.return_value = fake_resp
+
+        with (
+            mock.patch.object(server.httpx, "Client", return_value=fake_client),
+            mock.patch.object(server, "_rewrite_en_hip", side_effect=fake_hip) as m_hip,
+            mock.patch.object(server, "_unload_model"),
+            mock.patch.object(server, "_analyze_ai_score", side_effect=fake_score),
+        ):
+            res = server._polish_style_sync(orig, language="en", mode="max")
+
+        self.assertEqual(res["status"], "READY")
+        self.assertLessEqual(counters["b1"], 6, "Short bullets should run 3 rounds x 2 traj in Wave 1")
+        self.assertLessEqual(counters["b2"], 6, "Short bullets should run 3 rounds x 2 traj in Wave 1")
+        self.assertLessEqual(m_hip.call_count, 22, "Full-doc green should exit cleanly after Wave 1")
+
+    def test_prose_list_merges_with_adjacent_paragraphs_and_preserves_bullets(self) -> None:
+        doc = (
+            "Small retail businesses lose time to repetitive back-office tasks nearly half the workweek.\n\n"
+            "- Shared inventory spreadsheets break down past 2 locations.\n"
+            "- Delayed stock counts empty warehouses before Thursday afternoon.\n\n"
+            "Connecting checkout logs directly to accounting removes manual copying for managers."
+        )
+        chunks = server._group_prose_chunks(server._split_blocks(doc))
+        self.assertEqual(len(chunks), 1)
+        self.assertTrue(chunks[0][0])
+
+        flattened = (
+            "Small retail businesses lose time to repetitive back-office tasks nearly half the workweek. "
+            "Shared inventory spreadsheets break down past 2 locations. "
+            "Delayed stock counts empty warehouses before Thursday afternoon. "
+            "Connecting checkout logs directly to accounting removes manual copying for managers."
+        )
+        # Base-model EN HIP may smoothly absorb bullets into cohesive prose.
+        ok_en_flat, reason_en_flat = server._is_output_sane(doc, flattened, "en")
+        self.assertTrue(ok_en_flat, reason_en_flat)
+
+        # Instruction-tuned RU/UK models must keep bullet structure intact.
+        doc_ru = (
+            "Небольшие магазины тратят почти половину рабочей недели на повторяющиеся задачи.\n\n"
+            "- Общие таблицы учёта быстро ломаются после открытия 2 точек.\n"
+            "- Задержки пересчёта остатков приводят к нехватке товаров к четвергу."
+        )
+        flat_ru = (
+            "Небольшие магазины тратят почти половину рабочей недели на повторяющиеся задачи. "
+            "Общие таблицы учёта быстро ломаются после открытия 2 точек. "
+            "Задержки пересчёта остатков приводят к нехватке товаров к четвергу."
+        )
+        ok_ru_flat, reason_ru_flat = server._is_output_sane(doc_ru, flat_ru, "ru")
+        self.assertFalse(ok_ru_flat)
+        self.assertIn("списка", reason_ru_flat)
+
+        kept_ru = (
+            "Небольшие магазины теряют почти половину рабочей недели на рутинные задачи.\n\n"
+            "- Общие таблицы учёта перестают справляться после 2 точек.\n"
+            "- Поздний пересчёт остатков ведёт к пустым полкам к четвергу."
+        )
+        ok_ru_kept, reason_ru_kept = server._is_output_sane(doc_ru, kept_ru, "ru")
+        self.assertTrue(ok_ru_kept, reason_ru_kept)
+
+    def test_blocks_invented_number_45_in_en(self) -> None:
+        orig = (
+            "Small retail teams lose nearly half the workweek to repetitive back-office tasks "
+            "while answering ten separate buyer messages each afternoon."
+        )
+        bad = (
+            "Small retail teams lose 45 of their workweek to repetitive back-office tasks "
+            "while answering 10 separate buyer messages each afternoon."
+        )
+        ok_bad, reason_bad = server._is_output_sane(orig, bad, "en")
+        self.assertFalse(ok_bad)
+        self.assertIn("45", reason_bad)
+
+        good = (
+            "Small retail teams lose nearly half the workweek to routine back-office tasks "
+            "while answering 10 separate buyer messages each afternoon."
+        )
+        ok_good, reason_good = server._is_output_sane(orig, good, "en")
+        self.assertTrue(ok_good, reason_good)
 
     def test_en_rhythm_ok_handles_short_and_long_differently(self) -> None:
         short = "Setup wraps up in 2 minutes. Your config stays untouched."

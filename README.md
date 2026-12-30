@@ -78,8 +78,8 @@ Everything runs locally on your own hardware via [Ollama](https://ollama.com/dow
 
 <p align="center"><img src="assets/pipeline-en.png" alt="Five-stage pipeline: 01 Intake (any length humanized, code and tables isolated), 02 RAM Prep (release detector cache), 03 Rewrite (CMU HIP Llama-3-8B or RAIW-12B), 04 9 Guards (fact and style checks), 05 Audit & Free (7 offline detectors, clear all caches)." width="100%"></p>
 
-1. **English (`en`):** `hip-llama3-8b:latest` (`int8`, ~9.0 GB) — built locally from ungated [`NousResearch/Meta-Llama-3-8B`](https://huggingface.co/NousResearch/Meta-Llama-3-8B) + official CMU HIP adapter [`YixuanEvenXu/Llama-3-8B-HIP-adapter`](https://huggingface.co/YixuanEvenXu/Llama-3-8B-HIP-adapter) (*"Base Models Look Human To AI Detectors"*, [`arXiv:2605.19516`](https://arxiv.org/abs/2605.19516)). Runs relentless sequential rounds (5+ accepted, up to 1 bonus, up to **5** trajectories) with a GPTZero/ZeroGPT-calibrated gate (`Desklib`, `RAID+MAGE`, `RoBERTa`), original-anchored paragraph repair, and MCP progress heartbeats.
-2. **Russian & Ukrainian (`ru` / `uk`):** [`hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M`](https://huggingface.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF) (~8.5 GB) — runs up to **8** progressive passes (`temp 0.55–0.77`, alternating chaining from best valid output) plus a paragraph tournament on any paragraph scoring `> 10%`, guided by multilingual `XLM-RoBERTa`.
+1. **English (`en`):** `hip-llama3-8b:latest` (`int8`, ~9.0 GB) — built locally from ungated [`NousResearch/Meta-Llama-3-8B`](https://huggingface.co/NousResearch/Meta-Llama-3-8B) + official CMU HIP adapter [`YixuanEvenXu/Llama-3-8B-HIP-adapter`](https://huggingface.co/YixuanEvenXu/Llama-3-8B-HIP-adapter) (*"Base Models Look Human To AI Detectors"*, [`arXiv:2605.19516`](https://arxiv.org/abs/2605.19516)). Uses a **Batched Hot-Ollama Wave Engine**: keeps `Llama-3-8B` warm across all pending paragraphs/bullets in a wave (up to **6 waves × 2 trajectories = 12**, dynamic `num_ctx`, 5 rounds in Wave 1), unloads once per wave, and audits with the calibrated EN detectors (`Desklib` on `>= 80` words, `RAID+MAGE` + `RoBERTa` on all lengths, skipping 7.5s `Desklib` load on `< 80`-word fragments, plus 3-round fast path for short bullets and full-document exit gate) until `READY`.
+2. **Russian & Ukrainian (`ru` / `uk`):** [`hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M`](https://huggingface.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF) (~8.5 GB) — runs up to **5 waves × 4 = 20** progressive passes (`temp 0.55–0.78`, alternating chaining from best valid output, dynamic `num_ctx`) plus a paragraph tournament on any paragraph scoring `> 10%`, guided by multilingual `XLM-RoBERTa`.
 
 <a id="seven-offline-detectors"></a>
 ### Seven offline neural detectors
@@ -252,8 +252,9 @@ Full breakdown of reads, writes, downloads, and removal: [SECURITY.md](SECURITY.
 | `STYLE_EDITOR_MODEL_EN` | `hip-llama3-8b:latest` | English Ollama model name |
 | `STYLE_EDITOR_MODEL_MULTI` | `hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M` | RU/UK Ollama model |
 | `STYLE_EDITOR_HIP_ROUNDS` | `5` | Target accepted sequential HIP rounds |
-| `STYLE_EDITOR_MAX_TRAJECTORIES` | `5` | Max fresh EN trajectories before returning best candidate |
-| `STYLE_EDITOR_MULTI_PASSES` | `8` | Max progressive RU/UK passes |
+| `STYLE_EDITOR_WAVE_SIZE` | `2` | Hot EN trajectories generated per wave |
+| `STYLE_EDITOR_MAX_WAVES` | `6` | Max automatic EN waves (`6 × 2 = 12` trajectories) until `READY` |
+| `STYLE_EDITOR_MULTI_PASSES` | `20` | Max progressive RU/UK passes (`5 × 4` waves) until `READY` |
 
 </details>
 

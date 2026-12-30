@@ -72,8 +72,8 @@
 
 <p align="center"><img src="../../assets/pipeline-uk.png" alt="П’ять етапів: 01 Прийом (будь-яка довжина, код і таблиці ізольовано), 02 Очищення RAM, 03 Перезапис (CMU HIP Llama-3-8B або RAIW-12B), 04 9 перевірок, 05 Аудит і скидання (7 офлайн-детекторів)." width="100%"></p>
 
-1. **Англійська (`en`):** `hip-llama3-8b:latest` (`int8`, ~9.0 ГБ) — збирається локально з відкритого [`NousResearch/Meta-Llama-3-8B`](https://huggingface.co/NousResearch/Meta-Llama-3-8B) + офіційного адаптера CMU HIP [`YixuanEvenXu/Llama-3-8B-HIP-adapter`](https://huggingface.co/YixuanEvenXu/Llama-3-8B-HIP-adapter) (*«Base Models Look Human To AI Detectors»*, [`arXiv:2605.19516`](https://arxiv.org/abs/2605.19516)). До 5 прийнятих раундів (+1 бонус, до **5** траєкторій), калібрований аудит (`Desklib`, `RAID+MAGE`, `RoBERTa`), ремонт абзаців від оригіналу і прогрес-сигнали MCP.
-2. **Українська й російська (`uk` / `ru`):** [`hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M`](https://huggingface.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF) (~8.5 ГБ) — до **8** проходів (`temp 0.55–0.77`, із чергуванням ланцюжка від найкращого варіанта) і турнір абзаців із `XLM-RoBERTa`.
+1. **Англійська (`en`):** `hip-llama3-8b:latest` (`int8`, ~9.0 ГБ) — **хвильовий пакетний рушій Hot-Ollama:** тримає `Llama-3-8B` гарячою для всіх абзаців і пунктів списку (до **6 хвиль × 2 = 12** траєкторій, динамічний `num_ctx`, 5 раундів у першій хвилі), вивантажує раз за хвилю та перевіряє (`Desklib` від 80 слів, пропускаючи завантаження `Desklib` на фрагментах `< 80` слів, плюс 3 раунди для коротких пунктів списку і перевірка всього документа) до `READY`.
+2. **Українська й російська (`uk` / `ru`):** [`hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M`](https://huggingface.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF) (~8.5 ГБ) — до **5 хвиль × 4 = 20** проходів (`temp 0.55–0.78`, динамічний `num_ctx`) і турнір абзаців із `XLM-RoBERTa`.
 
 <a id="сім-офлайн-детекторів"></a>
 ### Сім офлайн-нейродетекторів

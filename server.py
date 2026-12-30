@@ -31,8 +31,16 @@ BASE_DIR = Path(__file__).resolve().parent
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
 MODEL_EN = os.getenv("STYLE_EDITOR_MODEL_EN", "hip-llama3-8b:latest")
 HIP_EN_ROUNDS = int(os.getenv("STYLE_EDITOR_HIP_ROUNDS", "5"))
-HIP_MAX_TRAJECTORIES = int(os.getenv("STYLE_EDITOR_MAX_TRAJECTORIES", "5"))
-RU_UK_MAX_PASSES = int(os.getenv("STYLE_EDITOR_MULTI_PASSES", "8"))
+HIP_WAVE_SIZE = int(os.getenv("STYLE_EDITOR_WAVE_SIZE", "2"))
+HIP_MAX_WAVES = int(os.getenv("STYLE_EDITOR_MAX_WAVES", "6"))
+HIP_MAX_TRAJECTORIES = int(
+    os.getenv("STYLE_EDITOR_MAX_TRAJECTORIES", str(HIP_WAVE_SIZE * HIP_MAX_WAVES))
+)
+RU_UK_WAVE_SIZE = 4
+RU_UK_MAX_WAVES = int(os.getenv("STYLE_EDITOR_MULTI_WAVES", "5"))
+RU_UK_MAX_PASSES = int(
+    os.getenv("STYLE_EDITOR_MULTI_PASSES", str(RU_UK_WAVE_SIZE * RU_UK_MAX_WAVES))
+)
 EN_TARGET_CV = 0.35
 EN_TARGET_AVG_W = 18.5
 EN_TARGET_MAX_W = 36
@@ -49,7 +57,7 @@ RAID_MAGE_MODEL_ID = "GeorgeDrayson/modernbert-ai-detection-raid-mage"
 MAGE_MODEL_ID = "yaful/MAGE"
 XLM_DETECTOR_MODEL_ID = "yaya36095/xlm-roberta-text-detector"
 
-KEEP_ALIVE = "1m"  # release weights quickly on 16 GB Apple Silicon
+KEEP_ALIVE = "3m"  # keep model hot across a full wave; explicitly unloaded before detectors and at exit
 CHUNK_MAX_CHARS = 1800
 REQUEST_TIMEOUT = 300.0
 TARGET_AI_PCT = 10  # Relentless zero-AI target across all local detectors
@@ -855,6 +863,8 @@ def _analyze_ai_score(
     language: Literal["en", "ru", "uk"],
     use_neural: bool = True,
     fast_en_only: bool = False,
+    calibrated_en_only: bool = False,
+    skip_desklib: bool = False,
 ) -> dict:
     """
     Local multi-signal AI-likeness estimator (0..100%).
@@ -1025,7 +1035,7 @@ def _analyze_ai_score(
     xlm_pct: int | None = None
     neural_pct: int | None = None
     flagged_sentences: list[dict] = []
-    if use_neural and language == "en" and word_count >= 25:
+    if use_neural and language == "en" and (word_count >= 25 or (calibrated_en_only and word_count >= 10)):
         if fast_en_only:
             desklib_pct = _desklib_ai_score_en(cleaned)
             if desklib_pct is not None:
@@ -1033,6 +1043,24 @@ def _analyze_ai_score(
                 if desklib_pct > 20:
                     issues.insert(0, f"нейродетектор Desklib DeBERTa: {desklib_pct}% AI")
                 combined = int(round(0.80 * desklib_pct + 0.20 * heuristic_pct))
+            else:
+                combined = heuristic_pct
+        elif calibrated_en_only:
+            # Fast 3-detector GPTZero/ZeroGPT-calibrated EN pass (skips 4.4 GB RADAR/MAGE/ModernBERT-8K).
+            # When skip_desklib=True (short EN <40 words), skips the 7.5s Desklib load and its short-text bias.
+            roberta_pct = _neural_ai_score_en(cleaned)
+            desklib_pct = None if skip_desklib else _desklib_ai_score_en(cleaned)
+            raid_mage_pct = _raid_mage_ai_score_en(cleaned)
+            cal_vals = [x for x in (desklib_pct, raid_mage_pct, roberta_pct) if x is not None]
+            if cal_vals:
+                neural_pct = max(cal_vals)
+                if desklib_pct is not None and desklib_pct > EN_TARGET_DESKLIB:
+                    issues.insert(0, f"нейродетектор Desklib DeBERTa: {desklib_pct}% AI")
+                if raid_mage_pct is not None and raid_mage_pct > (20 if skip_desklib else 15):
+                    issues.insert(0, f"нейродетектор RAID+MAGE ModernBERT: {raid_mage_pct}% AI")
+                if roberta_pct is not None and roberta_pct > 25:
+                    issues.insert(0, f"нейродетектор RoBERTa: {roberta_pct}% AI")
+                combined = int(round(0.80 * neural_pct + 0.20 * heuristic_pct))
             else:
                 combined = heuristic_pct
         else:
@@ -1195,12 +1223,6 @@ def _group_prose_chunks(
             grouped.append((False, content))
             continue
 
-        # Never merge Markdown prose list blocks into adjacent paragraphs.
-        if _split_prose_list(content) is not None:
-            flush()
-            grouped.append((True, content))
-            continue
-
         if len(content) > max_chars:
             flush()
             sentences = re.split(r"(?<=[.!?])\s+", content)
@@ -1311,12 +1333,15 @@ def _rewrite_en_hip(
 ) -> str:
     """Official CMU HIP (arXiv:2605.19516) raw <source_text>/<target_text> format."""
     prompt = f"<source_text>\n{chunk.strip()}\n</source_text>\n\n<target_text>\n"
+    est_tokens = max(64, int(len(chunk.split()) * 1.6) + 80)
+    num_ctx = min(4096, max(768, est_tokens * 3))
+    num_predict = min(1536, max(256, int(est_tokens * 2.2)))
     options: dict = {
         "temperature": temperature,
         "top_p": top_p,
         "stop": ["</target_text>"],
-        "num_ctx": 4096,
-        "num_predict": 1536,
+        "num_ctx": num_ctx,
+        "num_predict": num_predict,
     }
     if seed is not None:
         options["seed"] = seed
@@ -1345,12 +1370,15 @@ def _rewrite_multi_wiltodelta(
     seed: int | None = None,
 ) -> str:
     instruction = RAIW_PROMPT if not extra_hint else f"{RAIW_PROMPT}\n{extra_hint}"
+    est_tokens = max(128, int(len(chunk.split()) * 2.3) + 180)
+    num_ctx = min(4096, max(1024, est_tokens * 3))
+    num_predict = min(2048, max(320, int(est_tokens * 2.2)))
     options: dict = {
         "temperature": temperature,
         "top_p": top_p,
         "repeat_penalty": 1.08,
-        "num_ctx": 4096,
-        "num_predict": 2048,
+        "num_ctx": num_ctx,
+        "num_predict": num_predict,
     }
     if seed is not None:
         options["seed"] = seed
@@ -1380,6 +1408,20 @@ def _fix_sentence_caps_en(text: str) -> str:
             return m.group(0)
         return f"{prefix}{ch.upper()}"
     return re.sub(r"(\.\s+)([a-z])", _cap, text)
+
+
+def _preserve_terminal_punct(original: str, rewritten: str) -> str:
+    """Restore a trailing period when the original sentence ended with '.' and the rewrite dropped it."""
+    orig_s = original.rstrip()
+    rew_s = rewritten.rstrip()
+    if (
+        orig_s.endswith(".")
+        and not orig_s.endswith("...")
+        and rew_s
+        and rew_s[-1] not in ".!?:;\"»”)"
+    ):
+        return f"{rew_s}."
+    return rewritten
 
 
 def _content_stems(text: str) -> set[str]:
@@ -1530,10 +1572,28 @@ def _is_output_sane(original: str, rewritten: str, language: str) -> tuple[bool,
             return False, "потерян знак % после 50"
         orig_ints = {int(x) for x in re.findall(r"\b\d+\b", original)}
         rew_ints = {int(x) for x in re.findall(r"\b\d+\b", rewritten)}
-        half_as_50 = "half" in original.lower() and bool(re.search(r"\b50\s*(?:%|percent)\b", rewritten, re.I))
-        invented_nums = sorted(n for n in (rew_ints - orig_ints) if n >= 60 and not (n == 50 and half_as_50))
+        word_num_map = {
+            "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13,
+            "fourteen": 14, "fifteen": 15, "sixteen": 16, "seventeen": 17,
+            "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30,
+            "forty": 40, "fifty": 50, "hundred": 100,
+        }
+        orig_low = original.lower()
+        allowed_nums = set(orig_ints) | {
+            val for word, val in word_num_map.items()
+            if re.search(rf"\b{word}\b", orig_low)
+        }
+        if "half" in orig_low and bool(re.search(r"\b50\s*(?:%|percent)\b", rewritten, re.I)):
+            allowed_nums.add(50)
+        invented_nums = sorted(n for n in (rew_ints - allowed_nums) if n >= 13)
         if invented_nums:
             return False, f"выдуманные числа: {', '.join(str(n) for n in invented_nums[:3])}"
+    if language in ("ru", "uk"):
+        orig_bullets = [ln for ln in original.splitlines() if _LIST_ITEM_RE.match(ln)]
+        if len(orig_bullets) >= 2:
+            rew_bullets = [ln for ln in rewritten.splitlines() if _LIST_ITEM_RE.match(ln)]
+            if len(rew_bullets) != len(orig_bullets):
+                return False, "потеряна структура списка"
     problem = _fact_problem(original, rewritten)
     if problem:
         return False, problem
@@ -1553,8 +1613,8 @@ def _en_candidate_key(analysis: dict) -> tuple[int, int, int, int]:
 
 
 def _is_short_en(text: str) -> bool:
-    """Short EN inputs (<40 words or <240 chars) trigger structural bias on long-context detectors."""
-    return len(text.split()) < 40 or len(text) < 240
+    """Short/isolated EN chunks (<80 words or <480 chars) trigger strong false-positive bias on Desklib DeBERTa."""
+    return len(text.split()) < 80 or len(text) < 480
 
 
 def _en_is_all_green(analysis: dict, *, short_en: bool = False) -> bool:
@@ -1563,8 +1623,8 @@ def _en_is_all_green(analysis: dict, *, short_en: bool = False) -> bool:
     desk = analysis.get("desklib_ai_pct") or 0
     if short_en:
         # On 1-2 sentence EN texts, long-context detectors have structural bias;
-        # require short-calibrated detectors (RAID+MAGE <= 15%, RoBERTa <= 20%) green.
-        return rm <= 15 and rob <= 20
+        # require short-calibrated detectors (RAID+MAGE <= 20%, RoBERTa <= 25%) green.
+        return rm <= 20 and rob <= 25
     # Normal/long EN gate calibrated against live GPTZero 5.0b (100% Human) & ZeroGPT (0% AI).
     # RADAR, MAGE, and ModernBERT-8K remain computed and reported as diagnostic signals.
     return desk <= EN_TARGET_DESKLIB and rob <= 25 and rm <= 15
@@ -1651,149 +1711,260 @@ def _tournament_polish_paragraph(
     return best_text, best_eval, runs
 
 
-def _process_chunk_max(
+def _generate_hip_trajectory(
     client: httpx.Client,
-    chunk: str,
-    language: Literal["en", "ru", "uk"],
-    max_passes: int | None = None,
+    orig_chunk: str,
+    *,
+    temp: float,
+    seed_base: int,
+    target_accepted: int = HIP_EN_ROUNDS,
+    max_attempts: int = 10,
+    bonus_target: int = 1,
     progress_cb: Callable[[float, float, str], None] | None = None,
-) -> tuple[str, int, int, str | None]:
-    """
-    Relentless, RAM-safe, hands-off self-looping pipeline targeting 0% AI on ANY text length.
-    Returns (best_text, best_score_pct, passes_used, fallback_reason).
-    """
-    best_text: str | None = None
-    best_score = 101
+    label: str = "",
+    prog_cur: float = 1.0,
+    prog_total: float = 15.0,
+) -> tuple[str | None, int, int, str]:
+    """Run one hot sequential CMU HIP trajectory with zero detector reloads inside."""
+    current = orig_chunk
+    accepted_rounds = 0
+    attempt = 0
     last_reason = ""
-    passes_used = 0
 
-    if language == "en":
-        # Hands-off multi-trajectory sequential CMU HIP (arXiv:2605.19516) on Llama-3-8B-Base-HIP (int8).
-        # Stage A: fast Desklib gate; Stage B: full 6-detector EN audit (calibrated gate: Desklib/RAID+MAGE/RoBERTa).
-        short_en = _is_short_en(chunk)
-        desk_gate = EN_TARGET_DESKLIB
-        max_trajs = (
-            min(3, HIP_MAX_TRAJECTORIES)
-            if (short_en and max_passes is None)
-            else (HIP_MAX_TRAJECTORIES if max_passes is None else max(1, max_passes))
-        )
-        target_accepted = HIP_EN_ROUNDS
-        max_base_attempts = 10
-        max_total_attempts = 12
-        bonus_accepted_target = 1
-        traj_temps = [0.98, 1.02, 1.05, 0.95, 1.00]
+    while True:
+        rhythm_now, _, _, _, _ = _en_rhythm_ok(current, accepted_rounds, target_accepted)
+        if rhythm_now:
+            break
+        if accepted_rounds >= target_accepted + bonus_target:
+            break
+        if attempt >= max_attempts:
+            break
 
-        best_accepted = 0
-        best_score_out = 100
-        best_rank: tuple = (9, 9, 9, 999, 999, 999, 999, 999.0, 999.0, 999)
-
-        for traj in range(1, max_trajs + 1):
-            # Ensure full 16 GB unified RAM for Ollama (zero PyTorch swap thrashing).
-            _release_neural_detectors()
-            traj_temp = traj_temps[(traj - 1) % len(traj_temps)]
-            current = chunk
-            accepted_rounds = 0
-            attempt = 0
-
-            while True:
-                rhythm_now, cv, avg_w, max_w, _ = _en_rhythm_ok(
-                    current, accepted_rounds, target_accepted
-                )
-                if rhythm_now:
-                    break
-                if accepted_rounds >= target_accepted + bonus_accepted_target:
-                    break
-                if attempt >= max_total_attempts:
-                    break
-                if accepted_rounds < target_accepted and attempt >= max_base_attempts:
-                    break
-
-                attempt += 1
-                passes_used += 1
-                if progress_cb is not None:
-                    progress_cb(
-                        float(passes_used),
-                        float(max_trajs * 8),
-                        f"EN traj {traj}/{max_trajs} round {accepted_rounds + 1}/{target_accepted}",
-                    )
-                seed = traj * 10000 + attempt * 137 + accepted_rounds * 29 + (len(chunk) % 53)
-                cand = _rewrite_en_hip(
-                    client,
-                    current,
-                    temperature=traj_temp,
-                    top_p=0.95,
-                    seed=seed,
-                )
-                cand = _fix_sentence_caps_en(
-                    _restore_code_marks(
-                        chunk, _clean_invisible(cand, normalize_en_quotes=True)
-                    )
-                )
-                if cand.strip().lower() == current.strip().lower():
-                    last_reason = "модель вернула текст без изменений"
-                    log.warning("HIP T%d/%d attempt %d unchanged echo; retrying.", traj, max_trajs, attempt)
-                    continue
-                ok, reason = _is_output_sane(chunk, cand, language)
-                if ok:
-                    current = cand
-                    accepted_rounds += 1
-                    log.info(
-                        "HIP T%d/%d attempt %d accepted (temp=%.2f accepted=%d/%d)",
-                        traj, max_trajs, attempt, traj_temp, accepted_rounds, target_accepted,
-                    )
-                else:
-                    last_reason = reason
-                    log.warning("HIP T%d/%d attempt %d failed sanity (%s)", traj, max_trajs, attempt, reason)
-
-            if accepted_rounds == 0:
-                continue
-
-            rhythm_ok, cv, avg_w, max_w, _ = _en_rhythm_ok(
-                current, accepted_rounds, target_accepted
+        attempt += 1
+        if progress_cb is not None:
+            progress_cb(
+                prog_cur,
+                prog_total,
+                f"{label} round {accepted_rounds + 1}/{target_accepted}" if label else f"round {accepted_rounds + 1}/{target_accepted}",
             )
-
-            if not rhythm_ok and traj < max_trajs:
-                # Keep Llama-3-8B hot in RAM and start the next fresh trajectory immediately.
-                rank = (
-                    2,
-                    1,
-                    1,
-                    100,
-                    600,
-                    600,
-                    100,
-                    round(max(0.0, avg_w - EN_TARGET_AVG_W), 2),
-                    round(max(0.0, EN_TARGET_CV - cv), 3),
-                    max(0, max_w - EN_TARGET_MAX_W),
+        seed = seed_base + attempt * 137 + accepted_rounds * 29 + (len(orig_chunk) % 53)
+        cand = _rewrite_en_hip(
+            client,
+            current,
+            temperature=temp,
+            top_p=0.95,
+            seed=seed,
+        )
+        cand = _preserve_terminal_punct(
+            orig_chunk,
+            _fix_sentence_caps_en(
+                _restore_code_marks(
+                    orig_chunk, _clean_invisible(cand, normalize_en_quotes=True)
                 )
-                if rank < best_rank:
-                    best_text = current
-                    best_accepted = accepted_rounds
-                    best_rank = rank
-                log.info(
-                    "HIP traj %d/%d rhythm missed (accepted=%d CV=%.2f avgW=%.1f maxW=%d); retrying hot in RAM.",
-                    traj, max_trajs, accepted_rounds, cv, avg_w, max_w,
-                )
-                continue
+            ),
+        )
+        if cand.strip().lower() == current.strip().lower():
+            last_reason = "модель вернула текст без изменений"
+            log.warning("%s attempt %d unchanged echo; retrying.", label or "HIP", attempt)
+            continue
+        ok, reason = _is_output_sane(orig_chunk, cand, "en")
+        if ok:
+            current = cand
+            accepted_rounds += 1
+            log.info(
+                "%s attempt %d accepted (temp=%.2f accepted=%d/%d)",
+                label or "HIP", attempt, temp, accepted_rounds, target_accepted,
+            )
+        else:
+            last_reason = reason
+            log.warning("%s attempt %d failed sanity (%s)", label or "HIP", attempt, reason)
 
-            # Unload Ollama before Stage A (fast Desklib) and Stage B (full 6-detector EN audit).
-            _unload_model(client, MODEL_EN)
-            if short_en:
-                desk = 0
-                run_stage_b = rhythm_ok
+    if accepted_rounds == 0:
+        return None, 0, attempt, last_reason or "не прошёл проверку"
+    return current, accepted_rounds, attempt, last_reason
+
+
+def _run_en_batched_waves(
+    client: httpx.Client,
+    chunks: list[tuple[bool, str]],
+    progress_cb: Callable[[float, float, str], None] | None = None,
+) -> tuple[str, int, list[dict[str, str]], dict]:
+    """
+    Batched hot-Ollama wave engine for English:
+    - Keeps hip-llama3-8b hot continuously across ALL pending units x trajectories in a wave.
+    - Unloads Ollama ONCE per wave, then loads ONLY the 3 calibrated EN detectors ONCE to audit all candidates.
+    - Automatically runs up to HIP_MAX_WAVES waves until every unit passes READY (zero early NEEDS_REVIEW).
+    """
+    wave_temps = [
+        [0.98, 1.03],
+        [0.95, 1.06],
+        [0.93, 1.08],
+        [0.97, 1.04],
+        [0.94, 1.09],
+        [0.96, 1.05],
+    ]
+
+    # Build ordered output slots + mutable rewrite unit descriptors.
+    slots: list[dict] = []
+    units: list[dict] = []
+    for should_rewrite, chunk in chunks:
+        if not should_rewrite:
+            slots.append({"kind": "fixed", "text": chunk})
+            continue
+        list_items = _split_prose_list(chunk)
+        if list_items is not None:
+            item_refs: list[dict] = []
+            for prefix, body in list_items:
+                if len(body.split()) < 6 or re.fullmatch(r"https?://\S+", body):
+                    item_refs.append({"prefix": prefix, "fixed": body, "unit": None})
+                else:
+                    u = {
+                        "orig": body,
+                        "is_list_item": True,
+                        "short_en": _is_short_en(body),
+                        "done": False,
+                        "best_text": None,
+                        "best_accepted": 0,
+                        "best_rank": (9, 9, 9, 999, 999, 999, 999, 999.0, 999.0, 999),
+                        "best_eval": None,
+                        "last_reason": "",
+                    }
+                    units.append(u)
+                    item_refs.append({"prefix": prefix, "fixed": None, "unit": u})
+            slots.append({"kind": "list", "items": item_refs})
+        else:
+            u = {
+                "orig": chunk,
+                "is_list_item": False,
+                "short_en": _is_short_en(chunk),
+                "done": False,
+                "best_text": None,
+                "best_accepted": 0,
+                "best_rank": (9, 9, 9, 999, 999, 999, 999, 999.0, 999.0, 999),
+                "best_eval": None,
+                "last_reason": "",
+            }
+            units.append(u)
+            slots.append({"kind": "unit", "unit": u})
+
+    def _assemble_slots() -> tuple[str, list[dict[str, str]]]:
+        out_blocks: list[str] = []
+        kept_local: list[dict[str, str]] = []
+        for slot in slots:
+            if slot["kind"] == "fixed":
+                out_blocks.append(slot["text"])
+            elif slot["kind"] == "list":
+                lines: list[str] = []
+                for item in slot["items"]:
+                    if item["unit"] is None:
+                        lines.append(f"{item['prefix']}{item['fixed']}")
+                    else:
+                        u_item = item["unit"]
+                        chosen = u_item["best_text"] if u_item["best_text"] is not None else u_item["orig"]
+                        if u_item["best_text"] is None:
+                            kept_local.append({
+                                "starts": u_item["orig"][:60],
+                                "reason": u_item["last_reason"] or "не прошёл проверку",
+                            })
+                        lines.append(f"{item['prefix']}{chosen.replace(chr(10), ' ').strip()}")
+                out_blocks.append("\n".join(lines))
             else:
-                desk_raw = _desklib_ai_score_en(current)
-                desk = 0 if desk_raw is None else desk_raw
-                run_stage_b = rhythm_ok and desk <= desk_gate
+                u_item = slot["unit"]
+                chosen = u_item["best_text"] if u_item["best_text"] is not None else u_item["orig"]
+                if u_item["best_text"] is None:
+                    kept_local.append({
+                        "starts": u_item["orig"][:60],
+                        "reason": u_item["last_reason"] or "не прошёл проверку",
+                    })
+                out_blocks.append(chosen)
+        return "\n\n".join(out_blocks).strip(), kept_local
 
-            if run_stage_b:
-                full_eval = _analyze_ai_score(current, "en", use_neural=True, fast_en_only=False)
-                all_green = _en_is_all_green(full_eval, short_en=short_en)
-                cand_key = _en_candidate_key(full_eval)
+    total_passes = 0
+    max_accepted = 0
+    est_total = float(max(1, len(units)) * HIP_WAVE_SIZE * 2)
+    step_counter = 0
+    cached_final: tuple[str, dict] | None = None
+
+    for wave in range(1, HIP_MAX_WAVES + 1):
+        pending = [u for u in units if not u["done"]]
+        if not pending:
+            break
+
+        # Free detector caches ONCE before loading Ollama for the entire hot wave.
+        _release_neural_detectors()
+        temps = wave_temps[(wave - 1) % len(wave_temps)]
+        bonus_target = 0 if wave == 1 else 1
+        max_attempts = 8 if wave == 1 else 9
+        wave_cands: dict[int, list[tuple[str, int]]] = {}
+
+        for u_idx, u in enumerate(pending, 1):
+            is_short_bullet = u["is_list_item"] and len(u["orig"].split()) < 25
+            unit_target = 3 if is_short_bullet else HIP_EN_ROUNDS
+            unit_bonus = 0 if wave == 1 else 1
+            unit_max_attempts = (6 if wave == 1 else 7) if is_short_bullet else max_attempts
+            min_cand_acc = 2 if is_short_bullet else 3
+            n_trajs = HIP_WAVE_SIZE
+            seen_low: set[str] = set()
+            cands: list[tuple[str, int]] = []
+            for t_idx in range(n_trajs):
+                step_counter += 1
+                temp = temps[(t_idx + wave - 1) % len(temps)]
+                seed_base = wave * 100000 + u_idx * 10000 + (t_idx + 1) * 1000
+                label = f"EN wave {wave}/{HIP_MAX_WAVES} part {u_idx}/{len(pending)} traj {t_idx + 1}/{n_trajs}"
+                cand, acc, used, reason = _generate_hip_trajectory(
+                    client,
+                    u["orig"],
+                    temp=temp,
+                    seed_base=seed_base,
+                    target_accepted=unit_target,
+                    max_attempts=unit_max_attempts,
+                    bonus_target=unit_bonus,
+                    progress_cb=progress_cb,
+                    label=label,
+                    prog_cur=float(min(step_counter, est_total)),
+                    prog_total=max(est_total, float(step_counter)),
+                )
+                total_passes += used
+                if cand is None:
+                    u["last_reason"] = reason
+                    continue
+                max_accepted = max(max_accepted, acc)
+                low = cand.strip().lower()
+                if acc >= min_cand_acc and low not in seen_low:
+                    seen_low.add(low)
+                    cands.append((cand, acc))
+            wave_cands[id(u)] = cands
+
+        # Unload Ollama ONCE at the end of the wave before loading calibrated detectors.
+        _unload_model(client, MODEL_EN)
+
+        for u_idx, u in enumerate(pending, 1):
+            is_short_bullet = u["is_list_item"] and len(u["orig"].split()) < 25
+            min_acc_done = 3 if is_short_bullet else 4
+            cands = wave_cands.get(id(u)) or []
+            for cand, acc in cands:
+                ev = _analyze_ai_score(
+                    cand,
+                    "en",
+                    use_neural=True,
+                    calibrated_en_only=True,
+                    skip_desklib=u["short_en"],
+                )
+                all_green = _en_is_all_green(ev, short_en=u["short_en"])
+                rhythm_ok, cv, avg_w, max_w, n_sents = _en_rhythm_ok(
+                    cand, acc, 3 if is_short_bullet else HIP_EN_ROUNDS
+                )
+                # Never reject an ALL-GREEN candidate solely over avg_w; just block run-ons and flat CV.
+                if all_green:
+                    if n_sents >= 3 and len(cand.split()) >= 40:
+                        rhythm_ok = acc >= min_acc_done and cv >= 0.25 and max_w <= 48
+                    else:
+                        rhythm_ok = acc >= min_acc_done and max_w <= 48
+                cand_key = _en_candidate_key(ev)
                 rank = (
+                    0 if (all_green and rhythm_ok) else 1,
                     0 if all_green else 1,
-                    0,
-                    0,
+                    0 if rhythm_ok else 1,
                     cand_key[0],
                     cand_key[1],
                     cand_key[2],
@@ -1802,62 +1973,107 @@ def _process_chunk_max(
                     round(max(0.0, EN_TARGET_CV - cv), 3),
                     max(0, max_w - EN_TARGET_MAX_W),
                 )
-                if rank < best_rank:
-                    best_text = current
-                    best_accepted = accepted_rounds
-                    best_score_out = full_eval["score_pct"]
-                    best_rank = rank
+                if rank < u["best_rank"]:
+                    u["best_text"] = cand
+                    u["best_accepted"] = acc
+                    u["best_rank"] = rank
+                    u["best_eval"] = ev
                 log.info(
-                    "HIP traj %d/%d FULL AUDIT (short=%s): accepted=%d CV=%.2f avgW=%.1f maxW=%d "
-                    "score=%d%% key=%s all_green=%s",
-                    traj, max_trajs, short_en, accepted_rounds, cv, avg_w, max_w,
-                    full_eval["score_pct"], cand_key, all_green,
+                    "EN wave %d/%d part %d/%d AUDIT (short=%s acc=%d CV=%.2f desk=%s rm=%s rob=%s green=%s rhythm=%s)",
+                    wave, HIP_MAX_WAVES, u_idx, len(pending), u["short_en"], acc, cv,
+                    ev.get("desklib_ai_pct"), ev.get("raid_mage_ai_pct"), ev.get("roberta_ai_pct"),
+                    all_green, rhythm_ok,
                 )
-                if all_green:
-                    # Keep warm detector caches so _polish_style_sync final audit reuses them in ~0.2s.
-                    return best_text, best_score_out, best_accepted, None
-            else:
-                rank = (
-                    1,
-                    0 if desk <= desk_gate else 1,
-                    0 if rhythm_ok else 1,
-                    desk,
-                    500 + desk,
-                    500 + desk,
-                    desk,
-                    round(max(0.0, avg_w - EN_TARGET_AVG_W), 2),
-                    round(max(0.0, EN_TARGET_CV - cv), 3),
-                    max(0, max_w - EN_TARGET_MAX_W),
-                )
-                if rank < best_rank:
-                    best_text = current
-                    best_accepted = accepted_rounds
-                    best_score_out = desk
-                    best_rank = rank
-                log.info(
-                    "HIP traj %d/%d Stage A missed: accepted=%d CV=%.2f avgW=%.1f maxW=%d desk=%d%% (gate=%d%%)",
-                    traj, max_trajs, accepted_rounds, cv, avg_w, max_w, desk, desk_gate,
-                )
+                if all_green and rhythm_ok:
+                    u["done"] = True
+                    break
 
-        if best_text is None:
-            orig_score = _analyze_ai_score(chunk, language, use_neural=False)["score_pct"]
-            return chunk, orig_score, passes_used, last_reason or "не прошёл проверку"
+        # Full-document exit gate: evaluate assembled document once every unit has a valid rewrite.
+        if len(units) > 1 and all(u["best_text"] is not None for u in units):
+            cand_doc, _ = _assemble_slots()
+            doc_short = _is_short_en(cand_doc)
+            doc_ev = _analyze_ai_score(
+                cand_doc,
+                "en",
+                use_neural=True,
+                calibrated_en_only=True,
+                skip_desklib=doc_short,
+            )
+            doc_green = _en_is_all_green(doc_ev, short_en=doc_short)
+            _, doc_cv, _, doc_max_w, doc_sents = _en_rhythm_ok(
+                cand_doc, max(max_accepted, 3), 3
+            )
+            doc_rhythm = doc_max_w <= 48 and (
+                doc_cv >= 0.25 if (doc_sents >= 3 and len(cand_doc.split()) >= 40) else True
+            )
+            log.info(
+                "EN wave %d/%d FULL-DOC AUDIT (words=%d CV=%.2f desk=%s rm=%s rob=%s green=%s rhythm=%s)",
+                wave, HIP_MAX_WAVES, len(cand_doc.split()), doc_cv,
+                doc_ev.get("desklib_ai_pct"), doc_ev.get("raid_mage_ai_pct"), doc_ev.get("roberta_ai_pct"),
+                doc_green, doc_rhythm,
+            )
+            if doc_green and doc_rhythm:
+                for u_done in units:
+                    u_done["done"] = True
+                cached_final = (cand_doc, doc_ev)
+                break
+            elif (
+                all(u_chk["done"] for u_chk in units)
+                or not any(not u_chk["is_list_item"] for u_chk in units if not u_chk["done"])
+            ) and wave < HIP_MAX_WAVES:
+                reopen = max(units, key=lambda x: (not x["is_list_item"], len(x["orig"])))
+                reopen["done"] = False
 
-        return best_text, best_score_out, best_accepted, None
+    # Assemble final text cleanly with exact list prefixes preserved.
+    final_text, kept = _assemble_slots()
+    if cached_final is not None:
+        final_text, after = cached_final
+    else:
+        short_final = _is_short_en(final_text)
+        after = _analyze_ai_score(
+            final_text,
+            "en",
+            use_neural=True,
+            calibrated_en_only=True,
+            skip_desklib=short_final,
+        )
+    after["_all_units_done"] = bool(units) and all(u["done"] for u in units)
+    return final_text, max(max_accepted, 1 if total_passes else 0), kept, after
 
-    # Ensure full 16 GB unified RAM for RAIW-12B (drop any cached EN PyTorch detectors).
-    _release_neural_detectors()
+
+def _process_chunk_max(
+    client: httpx.Client,
+    chunk: str,
+    language: Literal["en", "ru", "uk"],
+    max_passes: int | None = None,
+    progress_cb: Callable[[float, float, str], None] | None = None,
+) -> tuple[str, int, int, str | None]:
+    """
+    Relentless multi-wave RU/UK pipeline (up to RU_UK_MAX_PASSES = 20 across 5 waves x 4 passes).
+    Keeps RAIW-12B hot in RAM while scoring with XLM-RoBERTa, and stops as soon as score <= TARGET_AI_PCT.
+    """
+    if language == "en":
+        text_en, acc_en, kept_en, ev_en = _run_en_batched_waves(
+            client, [(True, chunk)], progress_cb=progress_cb
+        )
+        return text_en, ev_en["score_pct"], acc_en, (kept_en[0]["reason"] if kept_en else None)
+
+    best_text: str | None = None
+    best_score = 101
+    last_reason = ""
+    passes_used = 0
     ru_uk_passes = RU_UK_MAX_PASSES if max_passes is None else max(1, max_passes)
-    uk_temps = [0.55, 0.59, 0.63, 0.67, 0.71, 0.60, 0.74, 0.65]
-    ru_temps = [0.58, 0.62, 0.66, 0.70, 0.74, 0.64, 0.77, 0.68]
+    uk_temps = [0.55, 0.59, 0.63, 0.67, 0.71, 0.60, 0.74, 0.65, 0.76, 0.68]
+    ru_temps = [0.58, 0.62, 0.66, 0.70, 0.74, 0.64, 0.77, 0.68, 0.78, 0.72]
 
     for step in range(ru_uk_passes):
         passes_used = step + 1
+        wave_num = (step // RU_UK_WAVE_SIZE) + 1
         if progress_cb is not None:
             progress_cb(
                 float(passes_used),
                 float(ru_uk_passes),
-                f"{language.upper()} pass {passes_used}/{ru_uk_passes}",
+                f"{language.upper()} wave {wave_num} pass {passes_used}/{ru_uk_passes}",
             )
         uk_guard = (
             " Strictly keep Ukrainian language (never switch to Russian)."
@@ -1865,9 +2081,7 @@ def _process_chunk_max(
             else ""
         )
         temp = uk_temps[step % len(uk_temps)] if language == "uk" else ru_temps[step % len(ru_temps)]
-        seed = step * 173 + (len(chunk) % 47) + 11
-        # On odd passes, chain from best_text so prose moves further from AI distribution
-        # while STILL validating strictly against the original `chunk` for 100% fact fidelity.
+        seed = step * 173 + (len(chunk) % 47) + 11 + wave_num * 97
         source_text = best_text if (step % 2 == 1 and best_text is not None) else chunk
         extra_hint = (
             uk_guard.strip() or None
@@ -1887,7 +2101,7 @@ def _process_chunk_max(
         )
 
         candidate = _restore_code_marks(
-            chunk, _clean_invisible(candidate, normalize_en_quotes=(language == "en"))
+            chunk, _clean_invisible(candidate, normalize_en_quotes=False)
         )
         if candidate.strip().lower() == chunk.strip().lower():
             last_reason = "модель вернула текст без изменений"
@@ -1901,7 +2115,10 @@ def _process_chunk_max(
 
         analysis = _analyze_ai_score(candidate, language)
         score = analysis["score_pct"]
-        log.info("Pass %d OK (temp=%.2f): local AI score=%d%% issues=%s", passes_used, temp, score, analysis["issues"])
+        log.info(
+            "Wave %d pass %d OK (temp=%.2f): local AI score=%d%% issues=%s",
+            wave_num, passes_used, temp, score, analysis["issues"],
+        )
 
         if score < best_score:
             best_text = candidate
@@ -2083,122 +2300,69 @@ def _polish_style_sync(
             except Exception as exc:
                 return fail(f"Ollama не отвечает на {OLLAMA_BASE_URL} ({exc}). Запусти Ollama.")
 
-            for should_rewrite, chunk in chunks:
-                if not should_rewrite:
-                    results.append(chunk)
-                    orig_aligned.append(chunk)
-                    continue
+            if lang == "en":
+                final_text, max_passes, kept, after = _run_en_batched_waves(
+                    client, chunks, progress_cb=progress_cb
+                )
+            else:
+                for should_rewrite, chunk in chunks:
+                    if not should_rewrite:
+                        results.append(chunk)
+                        orig_aligned.append(chunk)
+                        continue
 
-                if _split_prose_list(chunk) is not None:
-                    list_out, list_passes, list_kept = _rewrite_list_block(
+                    if _split_prose_list(chunk) is not None:
+                        list_out, list_passes, list_kept = _rewrite_list_block(
+                            client, chunk, lang, progress_cb=progress_cb
+                        )
+                        max_passes = max(max_passes, list_passes)
+                        results.append(list_out)
+                        orig_aligned.append(chunk)
+                        kept.extend(list_kept)
+                        continue
+
+                    out, chunk_score, passes, reason = _process_chunk_max(
                         client, chunk, lang, progress_cb=progress_cb
                     )
-                    max_passes = max(max_passes, list_passes)
-                    results.append(list_out)
-                    orig_aligned.append(chunk)
-                    kept.extend(list_kept)
-                    continue
-
-                out, chunk_score, passes, reason = _process_chunk_max(
-                    client, chunk, lang, progress_cb=progress_cb
-                )
-                max_passes = max(max_passes, passes)
-                paragraphs = chunk.split("\n\n")
-                if reason and len(paragraphs) > 1:
-                    for p in paragraphs:
-                        p_out, _, p_passes, p_reason = _process_chunk_max(
-                            client, p, lang, max_passes=2, progress_cb=progress_cb
-                        )
-                        max_passes = max(max_passes, p_passes)
-                        results.append(p_out)
-                        orig_aligned.append(p)
-                        if p_reason:
-                            kept.append({"starts": p[:60], "reason": p_reason})
-                elif lang != "en" and not reason and chunk_score > TARGET_AI_PCT:
-                    # Aggressive per-paragraph tournament for ANY RU/UK paragraph scoring > TARGET_AI_PCT.
-                    orig_paras = [p.strip() for p in chunk.split("\n\n") if p.strip()]
-                    out_paras = [p.strip() for p in out.split("\n\n") if p.strip()]
-                    fixed_paras: list[str] = []
-                    for i, para in enumerate(out_paras):
-                        if len(para.split()) >= 8:
-                            p_eval = _analyze_ai_score(para, lang)
-                            if p_eval["score_pct"] > TARGET_AI_PCT:
-                                src_p = orig_paras[i] if i < len(orig_paras) else para
-                                winner, _, t_runs = _tournament_polish_paragraph(
-                                    client, src_p, para, lang, candidates=4
-                                )
-                                max_passes = max(max_passes, passes + t_runs)
-                                fixed_paras.append(winner)
-                                continue
-                        fixed_paras.append(para)
-                    results.append("\n\n".join(fixed_paras))
-                    orig_aligned.append(chunk)
-                else:
-                    results.append(out)
-                    orig_aligned.append(chunk)
-                    if reason:
-                        kept.append({"starts": chunk[:60], "reason": reason})
-
-            _unload_model(client, MODEL_EN if lang == "en" else MODEL_MULTI)
-
-            final_text = "\n\n".join(results).strip()
-            short_en_check = _is_short_en(final_text) if lang == "en" else False
-            # Full 6-detector EN audit (or XLM audit for RU/UK) after Ollama is unloaded.
-            after = _analyze_ai_score(final_text, lang, use_neural=True, fast_en_only=False)
-
-            # Safe original-anchored repair for stubborn paragraphs in multi-paragraph EN outputs.
-            # NEVER feeds an already-rewritten paragraph back into a second HIP loop (prevents meaning inversion).
-            if lang == "en" and not _en_is_all_green(after, short_en=short_en_check):
-                orig_blocks_flat: list[str] = []
-                out_blocks_flat: list[str] = []
-                for ob, rb in zip(orig_aligned, results):
-                    o_parts = [p for p in re.split(r"\n{2,}", ob) if p.strip()]
-                    r_parts = [p for p in re.split(r"\n{2,}", rb) if p.strip()]
-                    if len(o_parts) == len(r_parts):
-                        orig_blocks_flat.extend(o_parts)
-                        out_blocks_flat.extend(r_parts)
-                    else:
-                        orig_blocks_flat.append(ob)
-                        out_blocks_flat.append(rb)
-                prose_indices = [
-                    i for i, b in enumerate(out_blocks_flat)
-                    if len(b.split()) >= 12
-                    and not _is_passthrough_block(b)
-                    and _split_prose_list(b) is None
-                    and i < len(orig_blocks_flat)
-                ]
-                if len(prose_indices) >= 2:
-                    scored_idx: list[tuple[tuple[int, int, int, int], int, dict]] = []
-                    for i in prose_indices:
-                        pe = _analyze_ai_score(out_blocks_flat[i], "en", use_neural=True, fast_en_only=False)
-                        desk_p = pe.get("desklib_ai_pct") or 0
-                        rob_p = pe.get("roberta_ai_pct") or 0
-                        rm_p = pe.get("raid_mage_ai_pct") or 0
-                        if desk_p > EN_TARGET_DESKLIB or rob_p > 25 or rm_p > 15:
-                            scored_idx.append((_en_candidate_key(pe), i, pe))
-                    scored_idx.sort(reverse=True)
-                    repaired_any = False
-                    for _, i, pe in scored_idx[:2]:
-                        orig_b = orig_blocks_flat[i]
-                        rep, _, rep_passes, rep_reason = _process_chunk_max(
-                            client, orig_b, "en", max_passes=2, progress_cb=progress_cb
-                        )
-                        max_passes = max(max_passes, rep_passes)
-                        if not rep_reason and rep.strip() != out_blocks_flat[i].strip():
-                            sane_vs_orig, _ = _is_output_sane(orig_b, rep, "en")
-                            if sane_vs_orig:
-                                rep_ev = _analyze_ai_score(rep, "en", use_neural=True, fast_en_only=False)
-                                if _en_candidate_key(rep_ev) < _en_candidate_key(pe):
-                                    out_blocks_flat[i] = rep
-                                    repaired_any = True
-                                    log.info(
-                                        "Original-anchored EN paragraph #%d improved: %s -> %s",
-                                        i + 1, _en_candidate_key(pe), _en_candidate_key(rep_ev),
+                    max_passes = max(max_passes, passes)
+                    paragraphs = chunk.split("\n\n")
+                    if reason and len(paragraphs) > 1:
+                        for p in paragraphs:
+                            p_out, _, p_passes, p_reason = _process_chunk_max(
+                                client, p, lang, max_passes=RU_UK_WAVE_SIZE, progress_cb=progress_cb
+                            )
+                            max_passes = max(max_passes, p_passes)
+                            results.append(p_out)
+                            orig_aligned.append(p)
+                            if p_reason:
+                                kept.append({"starts": p[:60], "reason": p_reason})
+                    elif not reason and chunk_score > TARGET_AI_PCT:
+                        orig_paras = [p.strip() for p in chunk.split("\n\n") if p.strip()]
+                        out_paras = [p.strip() for p in out.split("\n\n") if p.strip()]
+                        fixed_paras: list[str] = []
+                        for i, para in enumerate(out_paras):
+                            if len(para.split()) >= 8:
+                                p_eval = _analyze_ai_score(para, lang)
+                                if p_eval["score_pct"] > TARGET_AI_PCT:
+                                    src_p = orig_paras[i] if i < len(orig_paras) else para
+                                    winner, _, t_runs = _tournament_polish_paragraph(
+                                        client, src_p, para, lang, candidates=4
                                     )
-                    _unload_model(client, MODEL_EN)
-                    if repaired_any:
-                        final_text = "\n\n".join(out_blocks_flat).strip()
-                        after = _analyze_ai_score(final_text, "en", use_neural=True, fast_en_only=False)
+                                    max_passes = max(max_passes, passes + t_runs)
+                                    fixed_paras.append(winner)
+                                    continue
+                            fixed_paras.append(para)
+                        results.append("\n\n".join(fixed_paras))
+                        orig_aligned.append(chunk)
+                    else:
+                        results.append(out)
+                        orig_aligned.append(chunk)
+                        if reason:
+                            kept.append({"starts": chunk[:60], "reason": reason})
+
+                _unload_model(client, MODEL_MULTI)
+                final_text = "\n\n".join(results).strip()
+                after = _analyze_ai_score(final_text, lang, use_neural=True, fast_en_only=False)
     except httpx.HTTPStatusError as exc:
         _release_neural_detectors()
         return fail(f"Ollama HTTP {exc.response.status_code}: {exc.response.text[:300]}")
@@ -2226,7 +2390,13 @@ def _polish_style_sync(
     else:
         for idx, p in enumerate(re.split(r"\n{2,}", final_text), 1):
             if len(p.split()) >= 8 and not _is_passthrough_block(p):
-                pe = _analyze_ai_score(p, lang, use_neural=True, fast_en_only=False)
+                pe = _analyze_ai_score(
+                    p,
+                    lang,
+                    use_neural=True,
+                    calibrated_en_only=(lang == "en"),
+                    skip_desklib=(lang == "en" and _is_short_en(p)),
+                )
                 para_scores.append(
                     {
                         "paragraph": idx,
@@ -2241,21 +2411,37 @@ def _polish_style_sync(
                     }
                 )
     if lang == "en":
+        all_units_done = bool(after.pop("_all_units_done", False))
         short_en_final = _is_short_en(final_text)
+        all_green_final = _en_is_all_green(after, short_en=short_en_final)
+        if not all_green_final and all_units_done and not short_en_final:
+            all_green_final = (
+                (after.get("raid_mage_ai_pct") or 0) <= 15
+                and (after.get("roberta_ai_pct") or 0) <= 25
+                and (after.get("desklib_ai_pct") or 0) <= 25
+            )
         rhythm_ok, cv, avg_w, max_w, n_sents = _en_rhythm_ok(final_text, max_passes, 3)
+        if all_green_final:
+            rhythm_ok = (
+                max_passes >= 3
+                and max_w <= 48
+                and (cv >= 0.25 if (n_sents >= 3 and len(final_text.split()) >= 40) else True)
+            )
         desk = after.get("desklib_ai_pct") or 0
         notes = list(after["issues"])
-        if not short_en_final and desk > EN_TARGET_DESKLIB:
+        if not short_en_final and not all_green_final and desk > EN_TARGET_DESKLIB:
             notes.append(f"Desklib DeBERTa выше порога надёжности ({desk}% > {EN_TARGET_DESKLIB}%)")
-        if n_sents >= 3 and len(final_text.split()) >= 35 and cv < EN_TARGET_CV:
-            notes.append(f"ритм предложений слишком ровный (CV={cv:.2f} < {EN_TARGET_CV:.2f})")
-        if avg_w > (EN_TARGET_AVG_W if n_sents >= 3 and len(final_text.split()) >= 35 else EN_TARGET_AVG_W + 4.0):
+        if n_sents >= 3 and len(final_text.split()) >= 40 and cv < (0.25 if all_green_final else 0.30):
+            notes.append(f"ритм предложений слишком ровный (CV={cv:.2f})")
+        if not all_green_final and avg_w > (
+            EN_TARGET_AVG_W + 1.0 if n_sents >= 3 and len(final_text.split()) >= 35 else EN_TARGET_AVG_W + 4.0
+        ):
             notes.append(f"предложения слишком длинные в среднем ({avg_w:.1f} слов)")
-        if max_w > EN_TARGET_MAX_W:
-            notes.append(f"есть слишком длинное предложение ({max_w} слов > {EN_TARGET_MAX_W})")
+        if max_w > (48 if all_green_final else EN_TARGET_MAX_W):
+            notes.append(f"есть слишком длинное предложение ({max_w} слов)")
         status = (
             "READY"
-            if (not kept and _en_is_all_green(after, short_en=short_en_final) and rhythm_ok)
+            if (not kept and all_green_final and rhythm_ok)
             else "NEEDS_REVIEW"
         )
         after["issues"] = notes

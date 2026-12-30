@@ -78,8 +78,8 @@
 
 <p align="center"><img src="assets/pipeline-ru.png" alt="Пять этапов: 01 Приём (любая длина, код и таблицы изолированы), 02 Очистка RAM, 03 Перезапись (CMU HIP Llama-3-8B или RAIW-12B), 04 9 проверок, 05 Аудит и сброс (7 оффлайн-детекторов)." width="100%"></p>
 
-1. **Английский (`en`):** `hip-llama3-8b:latest` (`int8`, ~9.0 ГБ) — собирается локально из открытого [`NousResearch/Meta-Llama-3-8B`](https://huggingface.co/NousResearch/Meta-Llama-3-8B) + официального адаптера CMU HIP [`YixuanEvenXu/Llama-3-8B-HIP-adapter`](https://huggingface.co/YixuanEvenXu/Llama-3-8B-HIP-adapter) (*«Base Models Look Human To AI Detectors»*, [`arXiv:2605.19516`](https://arxiv.org/abs/2605.19516)). До 5 принятых раундов (+1 бонус, до **5** траекторий), калиброванный аудит (`Desklib`, `RAID+MAGE`, `RoBERTa`), ремонт абзацев от оригинала и прогресс-сигналы MCP.
-2. **Русский и украинский (`ru` / `uk`):** [`hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M`](https://huggingface.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF) (~8.5 ГБ) — до **8** проходов (`temp 0.55–0.77`, с чередованием цепочки от лучшего кандидата) и турнир абзацев для любого абзаца с риском `> 10%` под контролем `XLM-RoBERTa`.
+1. **Английский (`en`):** `hip-llama3-8b:latest` (`int8`, ~9.0 ГБ) — собирается локально из открытого [`NousResearch/Meta-Llama-3-8B`](https://huggingface.co/NousResearch/Meta-Llama-3-8B) + официального адаптера CMU HIP [`YixuanEvenXu/Llama-3-8B-HIP-adapter`](https://huggingface.co/YixuanEvenXu/Llama-3-8B-HIP-adapter) (*«Base Models Look Human To AI Detectors»*, [`arXiv:2605.19516`](https://arxiv.org/abs/2605.19516)). **Волновой пакетный движок (Batched Hot-Ollama):** держит `Llama-3-8B` горячей в памяти сразу для всех абзацев и пунктов списка (до **6 волн × 2 траектории = 12**, динамический `num_ctx`, ровно 5 раундов в первой волне), выгружает один раз за волну и проверяет калиброванными детекторами (`Desklib` от 80 слов, `RAID+MAGE` + `RoBERTa` для любой длины — без лишней загрузки `Desklib` на фрагментах `< 80` слов, плюс 3 раунда для коротких пунктов списка и проверка всего документа) до статуса `READY`.
+2. **Русский и украинский (`ru` / `uk`):** [`hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M`](https://huggingface.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF) (~8.5 ГБ) — до **5 волн × 4 = 20** проходов (`temp 0.55–0.78`, динамический `num_ctx`) и турнир абзацев под контролем `XLM-RoBERTa` до статуса `READY`.
 
 <a id="семь-оффлайн-детекторов"></a>
 ### Семь оффлайн-нейродетекторов
@@ -252,8 +252,9 @@ HF_HUB_OFFLINE=1 .venv/bin/python scripts/verify.py --quick
 | `STYLE_EDITOR_MODEL_EN` | `hip-llama3-8b:latest` | EN-модель в Ollama |
 | `STYLE_EDITOR_MODEL_MULTI` | `hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M` | RU/UK-модель в Ollama |
 | `STYLE_EDITOR_HIP_ROUNDS` | `5` | Целевое число принятых раундов HIP |
-| `STYLE_EDITOR_MAX_TRAJECTORIES` | `5` | Максимум свежих EN-траекторий до выбора лучшего результата |
-| `STYLE_EDITOR_MULTI_PASSES` | `8` | Максимум проходов для RU/UK |
+| `STYLE_EDITOR_WAVE_SIZE` | `2` | Горячих EN-траекторий за одну волну |
+| `STYLE_EDITOR_MAX_WAVES` | `6` | Максимум автоматических EN-волн (`6 × 2 = 12`) до `READY` |
+| `STYLE_EDITOR_MULTI_PASSES` | `20` | Максимум проходов для RU/UK (`5 × 4` волн) до `READY` |
 
 </details>
 
