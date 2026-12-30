@@ -1,145 +1,255 @@
-# style-editor — Local MCP Text Humanizer & Style Editor (EN / RU / UK)
+<p align="center"><a href="#installation"><img src="assets/cover-en.png" alt="style-editor: write with AI, sound like a human. A local MCP manuscript proofing card showing AI clichés removed while exact figures (14%, 2 hours) stay intact." width="100%"></a></p>
 
-100% local, zero-API-credit MCP server for **Claude Code** and **Claude Desktop** that automatically rewrites AI-generated drafts into natural, human-sounding prose and audits them with **7 offline neural detectors**.
+<h1 align="center">style-editor</h1>
 
-Nothing leaves your machine.
+<p align="center"><b>A 100% local MCP humanizer and style editor for Claude Code, Claude Desktop, and MCP clients: rewrites AI drafts in EN, RU, and UK with semantic guards and 7 offline neural detectors.</b></p>
 
-- **English (`en`):** `hip-llama3-8b:latest` (`int8`) — built from ungated [`NousResearch/Meta-Llama-3-8B`](https://huggingface.co/NousResearch/Meta-Llama-3-8B) + official CMU HIP adapter [`YixuanEvenXu/Llama-3-8B-HIP-adapter`](https://huggingface.co/YixuanEvenXu/Llama-3-8B-HIP-adapter) (*"Base Models Look Human To AI Detectors"*, [`arXiv:2605.19516`](https://arxiv.org/abs/2605.19516)). Runs an automated hands-off sequential CMU HIP loop (5+ accepted rounds, up to 2 trajectories) with rhythm/length/fact guards and MCP progress heartbeats.
-- **Russian / Ukrainian (`ru` / `uk`):** [`hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M`](https://huggingface.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF) (up to 4 passes + paragraph tournament guided by multilingual `XLM-RoBERTa`).
-- **7 Offline Diagnostic Neural Detectors** (`HF_HUB_OFFLINE=1`):
-  1. `GeorgeDrayson/modernbert-ai-detection-raid-mage`
-  2. `yaful/MAGE`
-  3. `fakespot-ai/roberta-base-ai-text-detection-v1`
-  4. `desklib/ai-text-detector-v1.01`
-  5. `rasbt/ai-text-detector-modernbert` (8K context)
-  6. `TrustSafeAI/RADAR-Vicuna-7B`
-  7. `yaya36095/xlm-roberta-text-detector` (RU/UK)
+<p align="center" id="languages">
+<b>English</b> · <a href="docs/i18n/uk.md">Українська</a> · <a href="README.ru.md">Русский</a>
+</p>
 
-*Russian guide: [README.ru.md](README.ru.md) · AI agent playbook: [AGENT_SETUP.md](AGENT_SETUP.md)*
+## Installation
 
----
-
-## Hardware & Software Requirements
-
-| Component | Minimum | Recommended |
-|---|---|---|
-| OS | macOS (Apple Silicon) or Linux | macOS M-series / Linux + NVIDIA GPU |
-| RAM | 12 GB (`--quant int4`) | 16 GB+ (`--quant int8`) |
-| Free Disk | ~22 GB (EN only) | ~28–30 GB (EN + RU/UK + 7 detectors) |
-| Tools | Python 3.11+, `curl`, [Ollama](https://ollama.com/download) | Same |
-
----
-
-## Option A — Let an AI Agent Set Everything Up (Easiest)
-
-Clone this repo (or [download the ZIP](https://github.com/rettargatted/style-editor/archive/refs/heads/main.zip)), open it in **Claude Code / Cursor / Codex / Antigravity**, and paste:
-
-```bash
-git clone https://github.com/rettargatted/style-editor.git
-cd style-editor
-```
+**One message to your AI.** Copy this prompt and send it to the coding assistant you use (Claude Code, Cursor, Codex, or Antigravity). It inspects your machine, builds the models locally, verifies everything offline, and walks you through connecting your client.
 
 ```text
-Read AGENT_SETUP.md in this repository and install, build, verify, and configure style-editor completely on my machine. Ask me only before editing my global ~/.claude/ files or if disk space / Ollama is missing.
+Install and set up style-editor for me: https://github.com/rettargatted/style-editor
+Read https://raw.githubusercontent.com/rettargatted/style-editor/main/INSTALL.md and follow every step carefully.
+Choose the recommended quantization for my RAM and verify the result offline. Ask me only before editing global config files (like ~/.claude/) or if Python 3.11+, Ollama, or free disk space is missing.
+If you have no access to my computer, say so in one sentence, name Claude Code, Cursor, Codex, and Antigravity as supported desktop tools, and apply the clean-prose editing rules from that page in this chat.
 ```
 
-See [AGENT_SETUP.md](AGENT_SETUP.md) for the exact step-by-step playbook the agent follows.
+A web chat cannot install local models. In a web chat, the same message applies the clean-prose rules to your current conversation.
 
----
+<p align="center">
+<a href="https://github.com/rettargatted/style-editor/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/rettargatted/style-editor/test.yml?branch=main&style=flat-square&label=tests" alt="CI test status"></a>
+<a href="#how-it-works"><img src="https://img.shields.io/badge/languages-EN_%C2%B7_RU_%C2%B7_UK-1f7a5c?style=flat-square" alt="Languages: EN, RU, UK"></a>
+<a href="#seven-offline-detectors"><img src="https://img.shields.io/badge/offline_detectors-7-1c211f?style=flat-square" alt="7 offline neural detectors"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-1c211f?style=flat-square" alt="MIT licence"></a>
+</p>
 
-## Option B — One-Command Installer (macOS / Linux)
+<p align="center">
+<a href="#installation">Installation</a> · <a href="#the-difference-in-practice">Practice</a> · <a href="#how-it-works">How it works</a> · <a href="#manual-installation">Manual setup</a> · <a href="#compatibility-and-hardware">Compatibility</a> · <a href="#security-and-privacy">Security</a> · <a href="#questions">Questions</a>
+</p>
 
-Make sure **Ollama** is installed and running, then run:
+## One installation, zero cloud credits
+
+Everything runs locally on your own hardware via [Ollama](https://ollama.com/download) and offline PyTorch checkpoints (`HF_HUB_OFFLINE=1`).
+
+| Capability | `style-editor` (local MCP) | Cloud humanizers / web chats |
+|---|---|---|
+| Per-word or monthly credit fees | **\$0** (unlimited local runs) | Paid subscriptions / quotas |
+| Draft privacy | Stays on your computer (`127.0.0.1`) | Uploaded to third-party servers |
+| English engine | Official CMU HIP `Llama-3-8B` (`arXiv:2605.19516`) | Closed black-box paraphrasers |
+| Russian & Ukrainian engine | `RAIW-12B` Q5_K_M + `XLM-RoBERTa` tournament | Often weak or mistranslated |
+| Local AI-detector auditing | **7 offline neural detectors** | None or single opaque score |
+| Fact, code & number protection | Deterministic guards + Markdown block isolation | Frequently drops digits or code |
+| Short-reply safety | `<40 words` pass untouched in `<2 ms` | Often distorts short answers |
+| Automatic RAM cleanup | Releases detector & Ollama memory on exit | Not applicable |
+
+## The difference in practice
+
+| Case | Frequent issue with naive rewriters | With `style-editor` |
+|---|---|---|
+| Long EN essay or report | Stiff rhythm, AI clichés (`delve`, `seamless`, lists of three) | Sequential CMU HIP loop (5+ accepted rounds, up to 2 trajectories) targeting natural rhythm and low detector scores |
+| Short 1–3 sentence reply | Rewrites `"Setup takes 2 minutes."` into `"takes a couple minutes"` | Returns the exact original untouched in `<2 ms` (`MIN_REWRITE_WORDS = 40`, `MIN_REWRITE_CHARS = 240`) |
+| Numbers, units, URLs & code | Drops digits, breaks inline code or Markdown tables | Protects URLs, code, quotes, headings, tables, and every digit `>= 2` (allows exact spelled-out forms like `2` → `two`) |
+| Hallucinations & sloppy tone | Invents `"I think..."`, adds emojis (`🔥`, `:)`), repeats sentences | 9 deterministic guards reject 1st-person drift, Unicode emojis, text emoticons, duplicate sentences, proper-noun loss, and UK→RU slips |
+| 16 GB RAM laptop | PyTorch detectors + Ollama LLM compete and swap | Drops detector caches before calling Ollama, unloads Ollama before final audit, clears all `7/7` caches before returning |
+
+## How it works
+
+<p align="center"><img src="assets/pipeline-en.png" alt="Five-stage pipeline: 01 Intake (under 40 words passthrough), 02 RAM Prep (release detector cache), 03 Rewrite (CMU HIP Llama-3-8B or RAIW-12B), 04 9 Guards (fact and style checks), 05 Audit & Free (7 offline detectors, clear all caches)." width="100%"></p>
+
+1. **English (`en`):** `hip-llama3-8b:latest` (`int8`, ~9.0 GB) — built locally from ungated [`NousResearch/Meta-Llama-3-8B`](https://huggingface.co/NousResearch/Meta-Llama-3-8B) + official CMU HIP adapter [`YixuanEvenXu/Llama-3-8B-HIP-adapter`](https://huggingface.co/YixuanEvenXu/Llama-3-8B-HIP-adapter) (*"Base Models Look Human To AI Detectors"*, [`arXiv:2605.19516`](https://arxiv.org/abs/2605.19516)). Runs up to 5 accepted sequential rounds (+1 bonus max, up to 2 trajectories) with MCP progress heartbeats so clients never time out.
+2. **Russian & Ukrainian (`ru` / `uk`):** [`hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M`](https://huggingface.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF) (~8.5 GB) — runs up to 4 conservative passes (`temp 0.55–0.68`) plus a paragraph tournament guided by multilingual `XLM-RoBERTa` and strict same-language checks.
+
+<a id="seven-offline-detectors"></a>
+### Seven offline neural detectors
+
+Downloaded once to `~/.cache/huggingface/hub` and loaded strictly offline (`HF_HUB_OFFLINE=1`):
+
+1. `GeorgeDrayson/modernbert-ai-detection-raid-mage`
+2. `yaful/MAGE`
+3. `fakespot-ai/roberta-base-ai-text-detection-v1`
+4. `desklib/ai-text-detector-v1.01` *(fast primary check inside EN loops)*
+5. `rasbt/ai-text-detector-modernbert` *(8K context)*
+6. `TrustSafeAI/RADAR-Vicuna-7B`
+7. `yaya36095/xlm-roberta-text-detector` *(multilingual RU/UK)*
+
+### MCP tools exposed
+
+| Tool | Purpose |
+|---|---|
+| `polish_style(text, language="auto", mode="max")` | Full automated rewrite loop with fact/style guards, RAM isolation, and progress heartbeats |
+| `check_ai_score(text, language="auto")` | Diagnostic-only audit across heuristics and all 7 offline neural detectors |
+| `check_humanizer_status()` | Checks Ollama connectivity, installed models, and `7/7` detector cache status |
+
+## Manual installation
+
+Open the option that fits your setup. Requirement: **Python 3.11+**, `curl`, and running [Ollama](https://ollama.com/download).
+
+<details>
+<summary><b>One-command installer (macOS / Linux)</b></summary>
 
 ```bash
+git clone https://github.com/rettargatted/style-editor.git ~/style-editor
+cd ~/style-editor
 ./scripts/install.sh
 ```
 
 Useful flags:
 - `./scripts/install.sh --quant int4` — for 8–12 GB RAM machines.
-- `./scripts/install.sh --skip-ru-uk` — skip the 8.5 GB RU/UK model if you only need English.
+- `./scripts/install.sh --skip-ru-uk` — skip the 8.5 GB RU/UK model if you only write in English.
 - `./scripts/install.sh --force` — rebuild models even if already installed.
 
-The script creates `.venv`, installs `requirements.txt`, builds `hip-llama3-8b:latest` directly from shards (zero Hugging Face cache duplication), pulls the RU/UK model, downloads all 7 offline detectors, runs `scripts/verify.py --quick`, and prints copy-paste commands for Claude Code and Claude Desktop.
+</details>
 
----
+<details>
+<summary><b>Claude Code</b></summary>
 
-## Option C — Manual Step-by-Step Setup
-
-1. **Create `.venv` and install packages:**
-   ```bash
-   python3 -m venv .venv
-   .venv/bin/python -m pip install -r requirements.txt
-   ```
-2. **Build `hip-llama3-8b:latest` (EN model, ~9.0 GB `int8`):**
-   ```bash
-   .venv/bin/python scripts/build_hip_llama3_8b.py --quant int8
-   ```
-   *(Streams `NousResearch/Meta-Llama-3-8B` + `YixuanEvenXu/Llama-3-8B-HIP-adapter`, merges all `224/224` LoRA layers, imports into Ollama, deletes temp files, and runs a smoke test.)*
-3. **Pull the RU/UK model (~8.5 GB, optional):**
-   ```bash
-   ollama pull hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M
-   ```
-4. **Download the 7 offline neural detectors (~7.2 GB):**
-   ```bash
-   .venv/bin/python scripts/download_detectors.py
-   ```
-5. **Verify everything offline:**
-   ```bash
-   HF_HUB_OFFLINE=1 .venv/bin/python scripts/verify.py --quick
-   ```
-
----
-
-## Connect to Claude
-
-### Claude Code
 ```bash
-claude mcp add -s user style-editor -e HF_HUB_OFFLINE=1 -- "$(pwd)/.venv/bin/python" "$(pwd)/server.py"
+claude mcp add -s user style-editor -e HF_HUB_OFFLINE=1 -- "$HOME/style-editor/.venv/bin/python" "$HOME/style-editor/server.py"
 ```
-1. Add `"MCP_TOOL_TIMEOUT": "900000"` under `"env"` in `~/.claude/settings.json` (15 min timeout so multi-round EN loops never abort early).
-2. Append the prompt block from [CLAUDE_INSTRUCTIONS.md](CLAUDE_INSTRUCTIONS.md) to `~/.claude/CLAUDE.md`.
+
+1. Merge `"MCP_TOOL_TIMEOUT": "900000"` (15 min) inside `"env"` in `~/.claude/settings.json` (keep existing keys intact).
+2. Append the fenced prompt block from [CLAUDE_INSTRUCTIONS.md](CLAUDE_INSTRUCTIONS.md) to `~/.claude/CLAUDE.md`.
 3. Restart Claude Code and run `claude mcp list` to verify `style-editor ... Connected`.
 
-### Claude Desktop
+</details>
+
+<details>
+<summary><b>Claude Desktop</b></summary>
+
 Add inside `"mcpServers"` in `claude_desktop_config.json` (`~/Library/Application Support/Claude/claude_desktop_config.json` on macOS):
+
 ```json
 "style-editor": {
-  "command": "/absolute/path/to/style-editor-public/.venv/bin/python",
-  "args": ["/absolute/path/to/style-editor-public/server.py"],
+  "command": "/path/to/style-editor/.venv/bin/python",
+  "args": ["/path/to/style-editor/server.py"],
   "env": {
     "HF_HUB_OFFLINE": "1"
   }
 }
 ```
+
 Paste the prompt block from [CLAUDE_INSTRUCTIONS.md](CLAUDE_INSTRUCTIONS.md) into **Settings → Profile → Personal Preferences** (or Project Instructions) and restart Claude Desktop.
 
----
+</details>
 
-## MCP Tools Exposed
+<details>
+<summary><b>Cursor, Codex, and other MCP clients</b></summary>
 
-- `polish_style(text, language="auto", mode="max")` — fully automated self-looping editor & humanizer with MCP progress heartbeats. Preserves numbers, times, URLs, inline code, quotes, headings, lists, and code blocks.
-- `check_ai_score(text, language="auto")` — diagnostic-only check against heuristics + all 7 local neural detectors.
-- `check_humanizer_status()` — checks Ollama, installed models, and all 7 offline detectors.
+Configure a stdio MCP server with:
+- **Command:** `/path/to/style-editor/.venv/bin/python`
+- **Args:** `["/path/to/style-editor/server.py"]`
+- **Env:** `{ "HF_HUB_OFFLINE": "1" }`
+- **Tool timeout:** `900000` ms (15 min) if configurable in your client.
 
-### Optional Environment Variables
+</details>
+
+<details>
+<summary><b>Step-by-step manual build</b></summary>
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+
+# 1. Build EN model (~9.0 GB int8; use --quant int4 for 8-12 GB RAM)
+.venv/bin/python scripts/build_hip_llama3_8b.py --quant int8
+
+# 2. Pull optional RU/UK model (~8.5 GB)
+ollama pull hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M
+
+# 3. Download all 7 offline neural detectors (~7.2 GB)
+HF_HUB_DISABLE_XET=1 .venv/bin/python scripts/download_detectors.py
+
+# 4. Verify offline
+HF_HUB_OFFLINE=1 .venv/bin/python scripts/verify.py --quick
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+</details>
+
+## Compatibility and hardware
+
+| Platform / Client | Status | Recommended config |
+|---|---|---|
+| macOS Apple Silicon (16 GB+ RAM) | **verified** | `--quant int8`, ~27 GB free disk (full) / ~22 GB (EN only) |
+| macOS / Linux (12 GB RAM) | supported | `--quant int4`, ~24 GB free disk (full) / ~19 GB (EN only) |
+| Linux + NVIDIA GPU | supported | `--quant int8` via Ollama |
+| Claude Code | **verified** | Global stdio MCP + `MCP_TOOL_TIMEOUT=900000` |
+| Claude Desktop | supported | `claude_desktop_config.json` + heartbeats |
+| Cursor / Codex / MCP clients | supported | Any stdio MCP client (15 min timeout recommended) |
+| Web chats (ChatGPT, Claude.ai, Gemini) | rules only | Paste prompt from [INSTALL.md](INSTALL.md#without-access-to-the-computer) |
+
+## Security and privacy
+
+- **Nothing leaves your computer at runtime:** local Ollama on `127.0.0.1:11434` and PyTorch detectors with `HF_HUB_OFFLINE=1`.
+- **No accounts, API keys, telemetry, or saved draft history:** plain, inspectable Python source code.
+- **No unapproved config edits:** installer never touches `~/.claude/` or client configs automatically.
+
+Full breakdown of reads, writes, downloads, and removal: [SECURITY.md](SECURITY.md)
+
+## Questions
+
+<details>
+<summary><b>What does it cost?</b></summary>
+
+`style-editor` is free (MIT license) and uses zero paid API or detector credits. You only need local disk space (~19–28 GB depending on options) and RAM.
+
+</details>
+
+<details>
+<summary><b>How fast is it?</b></summary>
+
+- Short replies (`<40 words` / `<240 chars`): **`<2 ms`** (returned untouched).
+- Full EN rewrite on Apple M4 (16 GB unified RAM): typically **3–12 minutes** for 5+ CMU HIP rounds and final audit.
+- Full RU/UK rewrite: typically **1–4 minutes** depending on paragraph count.
+
+</details>
+
+<details>
+<summary><b>Environment variables</b></summary>
+
 | Variable | Default | Description |
 |---|---|---|
 | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Local Ollama endpoint |
-| `STYLE_EDITOR_MODEL_EN` | `hip-llama3-8b:latest` | EN Ollama model name |
+| `STYLE_EDITOR_MODEL_EN` | `hip-llama3-8b:latest` | English Ollama model name |
 | `STYLE_EDITOR_MODEL_MULTI` | `hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M` | RU/UK Ollama model |
 | `STYLE_EDITOR_HIP_ROUNDS` | `5` | Target accepted sequential HIP rounds |
 | `STYLE_EDITOR_MAX_TRAJECTORIES` | `2` | Max fresh trajectories before returning best candidate |
 
----
+</details>
 
-## Honest Notes & Limitations
+<details>
+<summary><b>How do I update or remove it?</b></summary>
 
-- **Latency:** On Apple M4 (16 GB unified RAM), a full EN rewrite takes ~3–12 minutes depending on how many rounds/trajectories are needed to hit the rhythm & detector targets.
-- **Fact checking:** After 5+ iterative base-model rounds, rare minor phrasing/detail drifts (e.g., repeated sentence ideas or slightly shifted phrasing) can happen. Always double-check dates, numbers, and core claims without smoothing sentence phrasing.
-- **RAM discipline:** `server.py` automatically releases cached PyTorch detector weights before running Ollama and unloads Ollama before running final detector diagnostics so 16 GB machines do not thrash swap.
-- **Responsible use:** This repository is built for privacy-preserving local editing, writing polish, and detector robustness research (following the CMU HIP paper). Respect your school, workplace, and platform policies.
+- **Update:** `git -C ~/style-editor pull` (and re-run `scripts/verify.py --quick`).
+- **Remove:** see exact commands in [SECURITY.md](SECURITY.md#removal).
 
-## Credits & License
-- CMU HIP (*"Base Models Look Human To AI Detectors"*, [`arXiv:2605.19516`](https://arxiv.org/abs/2605.19516)): Yixuan Even Xu, Ziqian Zhong, Aditi Raghunathan, Fei Fang, J. Zico Kolter.
-- License: [MIT](LICENSE) (model weights are subject to their respective upstream licenses on Hugging Face).
+</details>
+
+<details>
+<summary><b>Troubleshooting</b></summary>
+
+| Symptom | Fix |
+|---|---|
+| `HTTP 404` on Hugging Face `xet-read-token` | Run detector download with `HF_HUB_DISABLE_XET=1` |
+| `Error: LoRA adapters are no longer supported` | Always build with `scripts/build_hip_llama3_8b.py` (merges LoRA into safetensors first) |
+| Claude Code tool times out | Add `"MCP_TOOL_TIMEOUT": "900000"` under `"env"` in `~/.claude/settings.json` |
+| High RAM pressure on 16 GB machine | Close heavy apps; `server.py` already releases detector caches before Ollama and unloads Ollama before final scoring |
+
+</details>
+
+## Documentation
+
+| Document | Content |
+|---|---|
+| [INSTALL.md](INSTALL.md) | Canonical step-by-step playbook for AI assistants & web-chat fallback |
+| [CLAUDE_INSTRUCTIONS.md](CLAUDE_INSTRUCTIONS.md) | Ready system-prompt block for Claude Code / Claude Desktop |
+| [SECURITY.md](SECURITY.md) | Complete list of reads, writes, setup downloads, and removal |
+| [AGENT_SETUP.md](AGENT_SETUP.md) | Compatibility redirect to [INSTALL.md](INSTALL.md) |
+| [tests/test_guards.py](tests/test_guards.py) | Offline unit tests for schema, passthrough, and all semantic/style guards |
+
+<sub>[MIT licence](LICENSE). Built for privacy-preserving local editing and detector robustness research following CMU HIP (*"Base Models Look Human To AI Detectors"*, [`arXiv:2605.19516`](https://arxiv.org/abs/2605.19516)). Model weights remain subject to their upstream Hugging Face licenses. Independent project, not affiliated with Anthropic or Ollama.</sub>

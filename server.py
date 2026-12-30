@@ -52,6 +52,8 @@ KEEP_ALIVE = "1m"  # release weights quickly on 16 GB Apple Silicon
 CHUNK_MAX_CHARS = 1800
 REQUEST_TIMEOUT = 300.0
 TARGET_AI_PCT = 15  # Auto-refine chunk if combined local AI-likeness score exceeds this %
+MIN_REWRITE_WORDS = 40
+MIN_REWRITE_CHARS = 240
 
 EN_FORMAL_SYSTEM_PROMPT = (
     "You are an experienced human editor polishing English prose into plain, direct, educated "
@@ -70,11 +72,12 @@ EN_FORMAL_SYSTEM_PROMPT = (
 )
 
 RAIW_PROMPT = (
-    "Rewrite the user's passage into natural, authentic human prose in the same language. "
-    "Vary sentence length deliberately, remove AI clichés and filler openings, and keep the rhythm organic. "
-    "Preserve every concrete fact, number, date, percentage, URL, inline code, quotation, "
-    "and Markdown structure with 100% fidelity. "
-    "Do not add new facts, omit existing facts, or include preamble."
+    "Rewrite the user's passage into natural, clear, direct prose in the exact same language. "
+    "Vary sentence length gently and remove AI clichés, while keeping the exact meaning of every sentence. "
+    "Preserve every concrete fact, number, unit (minutes, hours, %), date, technical term, name, URL, "
+    "inline code, quotation, and Markdown structure with 100% fidelity. "
+    "NEVER add first-person voice (I/my/я/мій) if absent in the original, NEVER add emojis or emoticons, "
+    "NEVER invent new facts or examples, and do not include preamble."
 )
 
 mcp = MCPServer("style-editor")
@@ -106,7 +109,39 @@ _URL_RE = re.compile(r"https?://[^\s)>\]]+")
 _CODE_RE = re.compile(r"`[^`\n]+`")
 _NUM_RE = re.compile(r"\d+(?:[.,:]\d+)*")
 _QUOTE_RE = re.compile(r"«([^»]+)»|“([^”]+)”|\"([^\"\n]+)\"")
-_ODD_RE = re.compile(r"[\u4e00-\u9fff\u3040-\u30ff\U0001F300-\U0001FAFF\u2600-\u27BF]")
+_ODD_RE = re.compile(r"[\u4e00-\u9fff\u3040-\u30ff\U0001F000-\U0001FAFF\u2600-\u27BF\u2300-\u23FF\uFE0F]")
+_EMOJI_EMOTICON_RE = re.compile(
+    r"[\U0001F000-\U0001FAFF\u2600-\u27BF\u2300-\u23FF\uFE0F]"
+    r"|(?:^|\s)(?:[:;=]-?[)D(P/\\]|<3)(?=\s|$|[.,!?])"
+)
+_FIRST_PERSON_EN_I_RE = re.compile(r"\bI(?:'m|'ve|'d|'ll)?\b")
+_FIRST_PERSON_EN_MY_RE = re.compile(r"\b(?:my|mine|myself)\b", re.I)
+_FIRST_PERSON_CYR_RE = re.compile(
+    r"\b(?:я|мой|моя|моё|мои|мне|меня|мной|мій|моє|мої|мені|мене|мною)\b", re.I
+)
+_NUM_WORDS_2_12: dict[str, tuple[str, ...]] = {
+    "2": ("two", "два", "две", "дві", "двох", "двух"),
+    "3": ("three", "три", "трёх", "трех", "трьох"),
+    "4": ("four", "четыре", "чотири", "четырёх", "четырех", "чотирьох"),
+    "5": ("five", "пять", "п'ять", "п’ять", "пяти", "п'яти"),
+    "6": ("six", "шесть", "шість", "шести"),
+    "7": ("seven", "семь", "сім", "семи"),
+    "8": ("eight", "восемь", "вісім", "восьми"),
+    "9": ("nine", "девять", "дев'ять", "дев’ять", "девяти"),
+    "10": ("ten", "десять", "десяти"),
+    "11": ("eleven", "одиннадцать", "одинадцять"),
+    "12": ("twelve", "двенадцать", "дванадцять"),
+}
+_CONTENT_STOPWORDS = frozenset({
+    "about", "after", "again", "their", "there", "these", "those", "which", "while", "where",
+    "would", "could", "should", "other", "being", "through", "between", "because", "before",
+    "every", "under", "still", "never", "might", "often", "really", "actually", "people",
+    "который", "которая", "которые", "которых", "потому", "чтобы", "когда", "более", "менее",
+    "только", "также", "очень", "может", "можно", "нужно", "будет", "через", "между", "после",
+    "перед", "около", "этого", "этой", "этих", "быть", "того", "всего", "своей", "своих",
+    "який", "яка", "які", "яких", "тому", "щоби", "коли", "більш", "менш", "тільки", "також",
+    "дуже", "може", "можна", "треба", "через", "після", "перед", "близько", "цього", "цієї",
+})
 _STUTTER_RE = re.compile(r"\b(\w+(?:\s+\w+)?)(?:\s+\1){2,}\b", re.I)
 _LATIN_WORD_RE = re.compile(r"\b[A-Za-z]{3,}\b")
 _SLANG_PROFANITY_RE = re.compile(
@@ -789,6 +824,7 @@ def _analyze_ai_score(
     text: str,
     language: Literal["en", "ru", "uk"],
     use_neural: bool = True,
+    fast_en_only: bool = False,
 ) -> dict:
     """
     Local multi-signal AI-likeness estimator (0..100%).
@@ -960,47 +996,57 @@ def _analyze_ai_score(
     neural_pct: int | None = None
     flagged_sentences: list[dict] = []
     if use_neural and language == "en" and word_count >= 25:
-        roberta_pct = _neural_ai_score_en(cleaned)
-        desklib_pct = _desklib_ai_score_en(cleaned)
-        modernbert_pct = _modernbert_ai_score_en(cleaned)
-        raid_mage_pct = _raid_mage_ai_score_en(cleaned)
-        mage_pct = _mage_ai_score_en(cleaned)
-        radar_pct = _radar_paraphrase_score_en(cleaned)
-        valid_neural = [
-            x for x in (roberta_pct, desklib_pct, modernbert_pct, raid_mage_pct, mage_pct, radar_pct)
-            if x is not None
-        ]
-        if valid_neural:
-            # Anchor EN score on calibrated RAID+MAGE+ModernBERT-8K ensemble (matched GPTZero 5.0b 5/5)
-            # combined with median of base models and RADAR paraphrase score.
-            base_vals = sorted(
-                x for x in (roberta_pct, desklib_pct, modernbert_pct, raid_mage_pct, mage_pct)
-                if x is not None
-            )
-            base_score = base_vals[len(base_vals) // 2] if base_vals else 0
-            strong_checks = [x for x in (raid_mage_pct, mage_pct, radar_pct) if x is not None]
-            if roberta_pct is not None and roberta_pct > 45:
-                strong_checks.append(roberta_pct)
-            if modernbert_pct is not None and modernbert_pct > 25:
-                strong_checks.append(modernbert_pct)
-            neural_pct = max([base_score] + strong_checks) if strong_checks else base_score
-            if raid_mage_pct is not None and raid_mage_pct > 25:
-                issues.insert(0, f"нейродетектор RAID+MAGE ModernBERT: {raid_mage_pct}% AI")
-            if mage_pct is not None and mage_pct > 25:
-                issues.insert(0, f"нейродетектор MAGE Longformer: {mage_pct}% AI")
-            if radar_pct is not None and radar_pct > 30:
-                issues.insert(0, f"RADAR перефразирование: {radar_pct}% AI")
-            if desklib_pct is not None and desklib_pct > 20:
-                issues.insert(0, f"нейродетектор Desklib DeBERTa: {desklib_pct}% AI")
-            if modernbert_pct is not None and modernbert_pct > 20:
-                issues.insert(0, f"нейродетектор ModernBERT-8K: {modernbert_pct}% AI")
-            if roberta_pct is not None and roberta_pct > 20:
-                issues.insert(0, f"нейродетектор RoBERTa: {roberta_pct}% AI")
-            if neural_pct > 20:
-                flagged_sentences = _sentence_level_audit_en(cleaned, top_k=4)
-            combined = int(round(0.80 * neural_pct + 0.20 * heuristic_pct))
+        if fast_en_only:
+            desklib_pct = _desklib_ai_score_en(cleaned)
+            if desklib_pct is not None:
+                neural_pct = desklib_pct
+                if desklib_pct > 20:
+                    issues.insert(0, f"нейродетектор Desklib DeBERTa: {desklib_pct}% AI")
+                combined = int(round(0.80 * desklib_pct + 0.20 * heuristic_pct))
+            else:
+                combined = heuristic_pct
         else:
-            combined = heuristic_pct
+            roberta_pct = _neural_ai_score_en(cleaned)
+            desklib_pct = _desklib_ai_score_en(cleaned)
+            modernbert_pct = _modernbert_ai_score_en(cleaned)
+            raid_mage_pct = _raid_mage_ai_score_en(cleaned)
+            mage_pct = _mage_ai_score_en(cleaned)
+            radar_pct = _radar_paraphrase_score_en(cleaned)
+            valid_neural = [
+                x for x in (roberta_pct, desklib_pct, modernbert_pct, raid_mage_pct, mage_pct, radar_pct)
+                if x is not None
+            ]
+            if valid_neural:
+                # Anchor EN score on calibrated RAID+MAGE+ModernBERT-8K ensemble (matched GPTZero 5.0b 5/5)
+                # combined with median of base models and RADAR paraphrase score.
+                base_vals = sorted(
+                    x for x in (roberta_pct, desklib_pct, modernbert_pct, raid_mage_pct, mage_pct)
+                    if x is not None
+                )
+                base_score = base_vals[len(base_vals) // 2] if base_vals else 0
+                strong_checks = [x for x in (raid_mage_pct, mage_pct, radar_pct) if x is not None]
+                if roberta_pct is not None and roberta_pct > 45:
+                    strong_checks.append(roberta_pct)
+                if modernbert_pct is not None and modernbert_pct > 25:
+                    strong_checks.append(modernbert_pct)
+                neural_pct = max([base_score] + strong_checks) if strong_checks else base_score
+                if raid_mage_pct is not None and raid_mage_pct > 25:
+                    issues.insert(0, f"нейродетектор RAID+MAGE ModernBERT: {raid_mage_pct}% AI")
+                if mage_pct is not None and mage_pct > 25:
+                    issues.insert(0, f"нейродетектор MAGE Longformer: {mage_pct}% AI")
+                if radar_pct is not None and radar_pct > 30:
+                    issues.insert(0, f"RADAR перефразирование: {radar_pct}% AI")
+                if desklib_pct is not None and desklib_pct > 20:
+                    issues.insert(0, f"нейродетектор Desklib DeBERTa: {desklib_pct}% AI")
+                if modernbert_pct is not None and modernbert_pct > 20:
+                    issues.insert(0, f"нейродетектор ModernBERT-8K: {modernbert_pct}% AI")
+                if roberta_pct is not None and roberta_pct > 20:
+                    issues.insert(0, f"нейродетектор RoBERTa: {roberta_pct}% AI")
+                if neural_pct > 20:
+                    flagged_sentences = _sentence_level_audit_en(cleaned, top_k=4)
+                combined = int(round(0.80 * neural_pct + 0.20 * heuristic_pct))
+            else:
+                combined = heuristic_pct
     elif use_neural and language in ("ru", "uk") and word_count >= 20:
         xlm_pct = _xlm_ai_score_multi(cleaned)
         if xlm_pct is not None:
@@ -1271,19 +1317,50 @@ def _fix_sentence_caps_en(text: str) -> str:
     return re.sub(r"(\.\s+)([a-z])", _cap, text)
 
 
+def _content_stems(text: str) -> set[str]:
+    words = re.findall(r"[A-Za-zА-Яа-яЁёІіЇїЄєҐґ]{5,}", text.lower())
+    return {w[:4] for w in words if w not in _CONTENT_STOPWORDS}
+
+
+def _has_duplicate_sentences(text: str) -> bool:
+    sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.strip()) if len(s.split()) >= 6]
+    sets: list[set[str]] = []
+    for s in sents:
+        toks = set(re.findall(r"[A-Za-zА-Яа-яЁёІіЇїЄєҐґ0-9]{4,}", s.lower()))
+        if len(toks) < 4:
+            continue
+        for prev in sets:
+            union = len(toks | prev)
+            if union > 0 and (len(toks & prev) / union) >= 0.62:
+                return True
+        sets.append(toks)
+    return False
+
+
+def _mid_sentence_proper_nouns(text: str) -> set[str]:
+    found: set[str] = set()
+    for s in re.split(r"(?<=[.!?])\s+", text.strip()):
+        tokens = re.findall(r"\b[A-Za-z][A-Za-z0-9-]{2,}\b", s)
+        for tok in tokens[1:]:
+            if tok[0].isupper() and tok.lower() not in _EN_WEEKDAYS:
+                found.add(tok.lower())
+    return found
+
+
 def _fact_problem(original: str, rewritten: str) -> str | None:
-    """Protect hard verifiable anchors without rejecting valid stylistic rewrites (e.g. 'three' -> '3')."""
+    """Protect hard verifiable anchors (URLs, code, all digits >= 2, quotes, emojis)."""
     for name, rx in (("ссылка", _URL_RE), ("код", _CODE_RE)):
         if Counter(rx.findall(original)) != Counter(rx.findall(rewritten)):
             return f"изменилось: {name}"
-    # Only flag missing concrete numbers from original (ignore small 1..12 written as words,
-    # allow words->digits, and accept shorthand like 40,000 -> 40k / 40K).
     orig_nums = set(_NUM_RE.findall(original))
     rew_nums = set(_NUM_RE.findall(rewritten))
     rew_low = rewritten.lower()
     missing_hard_nums = set()
     for n in orig_nums - rew_nums:
-        if n.isdigit() and int(n) <= 12:
+        if n in _NUM_WORDS_2_12:
+            if any(re.search(rf"\b{re.escape(w)}\b", rew_low) for w in _NUM_WORDS_2_12[n]):
+                continue
+        elif n == "1":
             continue
         clean_n = n.replace(",", "")
         if clean_n.isdigit() and clean_n.endswith("000") and f"{clean_n[:-3]}k" in rew_low:
@@ -1297,6 +1374,8 @@ def _fact_problem(original: str, rewritten: str) -> str | None:
             return "изменилась цитата"
     if len(_ODD_RE.findall(rewritten)) > len(_ODD_RE.findall(original)):
         return "появились лишние символы/эмодзи"
+    if len(_EMOJI_EMOTICON_RE.findall(rewritten)) > len(_EMOJI_EMOTICON_RE.findall(original)):
+        return "появились лишние смайлики/эмодзи"
     return None
 
 
@@ -1318,9 +1397,30 @@ def _is_output_sane(original: str, rewritten: str, language: str) -> tuple[bool,
         new_lat = {w.lower() for w in _LATIN_WORD_RE.findall(rewritten)} - orig_lat
         if new_lat:
             return False, f"в {language} текст попали лишние английские слова: {', '.join(sorted(new_lat)[:3])}"
+        if _FIRST_PERSON_CYR_RE.search(rewritten) and not _FIRST_PERSON_CYR_RE.search(original):
+            return False, "выдумка от первого лица"
     if _STUTTER_RE.search(rewritten):
         return False, "заикание/повтор слов"
+    if _has_duplicate_sentences(rewritten):
+        return False, "повтор одной и той же мысли"
+    orig_stems = _content_stems(original)
+    if len(orig_stems) >= 5:
+        rew_stems = _content_stems(rewritten)
+        overlap = len(orig_stems & rew_stems) / len(orig_stems)
+        min_overlap = 0.35 if language == "en" else 0.45
+        if overlap < min_overlap:
+            return False, f"потерян исходный смысл (сходство={overlap:.2f})"
     if language == "en":
+        orig_fp = bool(_FIRST_PERSON_EN_I_RE.search(original) or _FIRST_PERSON_EN_MY_RE.search(original))
+        rew_fp = bool(_FIRST_PERSON_EN_I_RE.search(rewritten) or _FIRST_PERSON_EN_MY_RE.search(rewritten))
+        if rew_fp and not orig_fp:
+            return False, "выдумка от первого лица"
+        orig_props = _mid_sentence_proper_nouns(original)
+        if len(orig_props) >= 2:
+            rew_low_all = set(re.findall(r"\b[a-z][a-z0-9-]{2,}\b", rewritten.lower()))
+            kept_ratio = len(orig_props & rew_low_all) / len(orig_props)
+            if kept_ratio < 0.50:
+                return False, "пропали ключевые термины/названия"
         if _SLANG_PROFANITY_RE.search(rewritten) and not _SLANG_PROFANITY_RE.search(original):
             return False, "появился сленг/разговорные сокращения/многоточия"
         if _STUFFY_EN_RE.search(rewritten) and not _STUFFY_EN_RE.search(original):
@@ -1437,10 +1537,10 @@ def _tournament_polish_paragraph(
             cand = _rewrite_multi_wiltodelta(
                 client,
                 orig_para,
-                temperature=(0.74 + idx * 0.02) if language == "uk" else (0.80 + idx * 0.05),
-                top_p=0.92,
+                temperature=(0.55 + idx * 0.04) if language == "uk" else (0.58 + idx * 0.04),
+                top_p=0.90,
                 extra_hint=(
-                    "Use completely fresh sentence structure and natural varied rhythm." + uk_guard
+                    "Use natural varied rhythm while strictly preserving exact meaning and terms." + uk_guard
                 ),
             )
         cand = _restore_code_marks(
@@ -1493,8 +1593,8 @@ def _process_chunk_max(
         max_trajs = HIP_MAX_TRAJECTORIES if max_passes >= 2 else 1
         target_accepted = HIP_EN_ROUNDS if max_passes >= 2 else max_passes
         max_base_attempts = 7 if target_accepted >= HIP_EN_ROUNDS else target_accepted * 2
-        max_total_attempts = 9 if target_accepted >= HIP_EN_ROUNDS else target_accepted * 2
-        bonus_accepted_target = 2 if target_accepted >= HIP_EN_ROUNDS else 0
+        max_total_attempts = 8 if target_accepted >= HIP_EN_ROUNDS else target_accepted * 2
+        bonus_accepted_target = 1 if target_accepted >= HIP_EN_ROUNDS else 0
 
         best_accepted = 0
         best_rank = (9, 9, 9, 999, 999.0, 999.0, 999)
@@ -1620,12 +1720,14 @@ def _process_chunk_max(
 
         return best_text, 0, best_accepted, None
 
+    # Ensure full 16 GB unified RAM for wiltodelta 12B (drop any cached EN PyTorch detectors).
+    _release_neural_detectors()
     ru_uk_passes = 4 if max_passes >= 2 else max_passes
     for step in range(ru_uk_passes):
         passes_used = step + 1
         if progress_cb is not None:
             progress_cb(float(passes_used), float(ru_uk_passes), f"{language.upper()} pass {passes_used}/{ru_uk_passes}")
-        # RU/UK path via wiltodelta i1:Q5_K_M
+        # RU/UK path via wiltodelta i1:Q5_K_M (conservative temps to preserve exact meaning)
         uk_guard = (
             " Strictly keep Ukrainian language (never switch to Russian)."
             if language == "uk"
@@ -1635,18 +1737,18 @@ def _process_chunk_max(
             candidate = _rewrite_multi_wiltodelta(
                 client,
                 chunk,
-                temperature=0.72 if language == "uk" else 0.80,
-                top_p=0.90 if language == "uk" else 0.92,
+                temperature=0.55 if language == "uk" else 0.58,
+                top_p=0.88,
                 extra_hint=uk_guard.strip() or None,
             )
         else:
             candidate = _rewrite_multi_wiltodelta(
                 client,
                 chunk,
-                temperature=0.76 if language == "uk" else min(0.95, 0.85 + step * 0.03),
-                top_p=0.92 if language == "uk" else 0.94,
+                temperature=min(0.64, 0.55 + step * 0.03) if language == "uk" else min(0.68, 0.58 + step * 0.03),
+                top_p=0.90,
                 extra_hint=(
-                    "Vary short and long sentences naturally and remove robotic transitions."
+                    "Vary sentence length gently and keep exact facts and technical terms."
                     + uk_guard
                 ),
             )
@@ -1723,6 +1825,8 @@ def check_humanizer_status() -> str:
     lines.append(
         f"Neural AI detector #7 RU/UK ({XLM_DETECTOR_MODEL_ID}): {'READY' if xlm is not None else 'UNAVAILABLE'}"
     )
+    # Do not pin ~6.6 GB of PyTorch weights in the idle MCP process after a status check.
+    _release_neural_detectors()
 
     return "\n".join(lines)
 
@@ -1772,14 +1876,31 @@ def _polish_style_sync(
         }
 
     lang = _normalize_language(language, cleaned)
-    # On EN, skip loading 6 PyTorch neural detectors before Ollama to prevent 16 GB RAM swap thrashing.
-    before = _analyze_ai_score(cleaned, lang, use_neural=(lang != "en"))
+    # Short texts (<40 words / <240 chars) are unreliable for AI detectors and prone to meaning drift.
+    if len(cleaned.split()) < MIN_REWRITE_WORDS or len(cleaned) < MIN_REWRITE_CHARS:
+        return {
+            "text": cleaned,
+            "ai_score_before": 0,
+            "ai_score_after": 0,
+            "passes_used": 0,
+            "paragraph_scores": [],
+            "detector_notes": [
+                f"короткий текст (<{MIN_REWRITE_WORDS} слов / <{MIN_REWRITE_CHARS} символов): "
+                "оставлен без переписывания, чтобы не искажать смысл"
+            ],
+            "flagged_sentences": [],
+            "kept_original": [],
+            "status": "READY",
+        }
+
+    # Skip heavy PyTorch detectors before Ollama to prevent 16 GB RAM swap thrashing.
+    before = _analyze_ai_score(cleaned, lang, use_neural=False)
     log.info(
-        "polish_style(max) called: lang=%s chars=%d score_before=%d%% (neural=%s)",
+        "polish_style(max) called: lang=%s chars=%d words=%d score_before=%d%% (heur-only)",
         lang,
         len(cleaned),
+        len(cleaned.split()),
         before["score_pct"],
-        lang != "en",
     )
 
     blocks = _split_blocks(cleaned)
@@ -1852,14 +1973,18 @@ def _polish_style_sync(
                         kept.append({"starts": chunk[:60], "reason": reason})
             if lang == "en":
                 _unload_model(client, MODEL_EN)
+            else:
+                _unload_model(client, MODEL_MULTI)
     except httpx.HTTPStatusError as exc:
+        _release_neural_detectors()
         return fail(f"Ollama HTTP {exc.response.status_code}: {exc.response.text[:300]}")
     except Exception as exc:
+        _release_neural_detectors()
         log.exception("polish_style failed")
         return fail(f"{type(exc).__name__}: {exc}")
 
     final_text = "\n\n".join(results).strip()
-    after = _analyze_ai_score(final_text, lang)
+    after = _analyze_ai_score(final_text, lang, fast_en_only=(lang == "en"))
     para_scores: list[dict] = []
     final_paras = [p for p in re.split(r"\n{2,}", final_text) if len(p.split()) >= 15 and not _is_passthrough_block(p)]
     if len(final_paras) == 1:
@@ -1879,7 +2004,7 @@ def _polish_style_sync(
     else:
         for idx, p in enumerate(re.split(r"\n{2,}", final_text), 1):
             if len(p.split()) >= 15 and not _is_passthrough_block(p):
-                pe = _analyze_ai_score(p, lang)
+                pe = _analyze_ai_score(p, lang, fast_en_only=(lang == "en"))
                 para_scores.append(
                     {
                         "paragraph": idx,
@@ -1920,6 +2045,9 @@ def _polish_style_sync(
         after["issues"] = notes
     else:
         status = "READY" if (after["score_pct"] <= TARGET_AI_PCT and not kept) else "NEEDS_REVIEW"
+
+    # Always free PyTorch detector weights before returning so the idle MCP process stays lightweight.
+    _release_neural_detectors()
 
     return {
         "text": final_text,

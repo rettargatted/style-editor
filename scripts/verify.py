@@ -46,7 +46,13 @@ async def run_checks(full: bool) -> None:
     old_url = server.OLLAMA_BASE_URL
     server.OLLAMA_BASE_URL = "http://127.0.0.1:19999"
     try:
-        err = await server.polish_style("Short offline check sentence.", "en")
+        long_check = (
+            "This offline error handling test passage contains more than forty words and more than "
+            "two hundred forty characters so that it bypasses the short text passthrough filter "
+            "and verifies that the server cleanly reports a connection error when the local Ollama "
+            "service is unreachable during processing."
+        )
+        err = await server.polish_style(long_check, "en")
         assert err["status"] == "NEEDS_REVIEW" and any("ОШИБКА" in n for n in err["detector_notes"])
         print("Offline handling OK:", err["status"], flush=True)
     finally:

@@ -1,0 +1,230 @@
+<p align="center"><a href="#встановлення"><img src="../../assets/cover-uk.png" alt="style-editor: пишіть із ШІ, звучіть як людина. Картка локальної вичитки чернетки: штампи прибрано, числа (14%, 2 години) збережено." width="100%"></a></p>
+
+<h1 align="center">style-editor</h1>
+
+<p align="center"><b>100% локальний MCP-редактор для Claude Code, Claude Desktop та інших MCP-клієнтів: переписує чернетки ШІ англійською, російською й українською з захистом фактів і 7 офлайн-нейродетекторами.</b></p>
+
+<p align="center" id="languages">
+<a href="../../README.md">English</a> · <b>Українська</b> · <a href="../../README.ru.md">Русский</a>
+</p>
+
+## Встановлення
+
+**Одне повідомлення вашому ШІ.** Скопіюйте текст нижче й надішліть його вашому AI-асистенту (Claude Code, Cursor, Codex або Antigravity). Він перевірить комп’ютер, локально збере моделі, виконає офлайн-тести й допоможе підключити сервер.
+
+```text
+Установи й налаштуй для мене style-editor: https://github.com/rettargatted/style-editor
+Прочитай https://raw.githubusercontent.com/rettargatted/style-editor/main/INSTALL.md і виконай усі кроки послідовно.
+Підбери оптимальну квантизацію під мою оперативну пам’ять і перевір роботу офлайн. Запитуй мене лише перед зміною глобальних конфігів (наприклад, ~/.claude/) або якщо бракує Python 3.11+, Ollama чи вільного місця на диску.
+Якщо в тебе немає доступу до мого комп’ютера, скажи про це одним реченням, назви Claude Code, Cursor, Codex і Antigravity як підтримувані програми та застосовуй правила чистого стилю з тієї сторінки просто в цьому чаті.
+```
+
+Веб-чат не може встановлювати локальні моделі — там це повідомлення застосовує правила чистого стилю до поточного діалогу.
+
+<p align="center">
+<a href="https://github.com/rettargatted/style-editor/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/rettargatted/style-editor/test.yml?branch=main&style=flat-square&label=tests" alt="Статус тестів CI"></a>
+<a href="#як-це-працює"><img src="https://img.shields.io/badge/languages-EN_%C2%B7_RU_%C2%B7_UK-1f7a5c?style=flat-square" alt="Мови: EN, RU, UK"></a>
+<a href="#сім-офлайн-детекторів"><img src="https://img.shields.io/badge/offline_detectors-7-1c211f?style=flat-square" alt="7 офлайн-нейродетекторів"></a>
+<a href="../../LICENSE"><img src="https://img.shields.io/badge/licence-MIT-1c211f?style=flat-square" alt="Ліцензія MIT"></a>
+</p>
+
+<p align="center">
+<a href="#встановлення">Встановлення</a> · <a href="#різниця-на-практиці">На практиці</a> · <a href="#як-це-працює">Як працює</a> · <a href="#ручне-встановлення">Вручну</a> · <a href="#сумісність-і-залізо">Сумісність</a> · <a href="#безпека-й-приватність">Приватність</a> · <a href="#питання">Питання</a>
+</p>
+
+## Одне встановлення — нуль хмарних кредитів
+
+Усе працює локально через [Ollama](https://ollama.com/download) та офлайн-моделі PyTorch (`HF_HUB_OFFLINE=1`).
+
+| Можливість | `style-editor` (локальний MCP) | Хмарні «гуманізатори» / веб-чати |
+|---|---|---|
+| Ціна та ліміти | **\$0** (безлімітно на своєму ПК) | Підписки та платні кредити |
+| Приватність чернеток | Залишаються на комп’ютері (`127.0.0.1`) | Надсилаються на сторонні сервери |
+| Англійський рушій | Офіційний CMU HIP `Llama-3-8B` (`arXiv:2605.19516`) | Закриті перефразувальники |
+| Українська й російська | `RAIW-12B` Q5_K_M + турнір `XLM-RoBERTa` | Часто слабка якість або помилки |
+| Перевірка ШІ-детекторами | **7 офлайн-нейродетекторів** | Немає або одна закрита оцінка |
+| Захист чисел, коду й фактів | Строгі фільтри + ізоляція Markdown-блоків | Часто гублять цифри або код |
+| Безпека коротких відповідей | `<40 слів` проходять без змін за `<2 мс` | Псують короткі репліки |
+| Очищення пам’яті (RAM) | Автоскидання кешів детекторів і Ollama | Не застосовується |
+
+## Різниця на практиці
+
+| Сценарій | Типова проблема простих рерайтерів | З `style-editor` |
+|---|---|---|
+| Довге EN-есе або звіт | Одноманітний «роботний» ритм, штампи (`delve`, `seamless`) | Послідовний цикл CMU HIP (5+ прийнятих раундів, до 2 траєкторій) під природний ритм |
+| Коротка відповідь (1–3 речення) | Змінює точні формулювання й цифри | Повертає точний оригінал без правок за `<2 мс` (`MIN_REWRITE_WORDS = 40`, `MIN_REWRITE_CHARS = 240`) |
+| Числа, одиниці, посилання й код | Губить цифри, ламає `inline code` і таблиці Markdown | Зберігає URL, код, цитати, заголовки, таблиці та всі числа `>= 2` |
+| Вигадки й зайвий стиль | Додає «я вважаю», емодзі (`🔥`, `:)`), повтори думок | 9 перевірок блокують вигадки від 1-ї особи, емодзі, смайлики, дублі речень і зрив UK→RU |
+| Ноутбук з 16 ГБ RAM | Детектори PyTorch і Ollama перевантажують пам’ять | Вивантажує кеш детекторів перед Ollama, вивантажує Ollama перед аудитом, чистить `7/7` кешів |
+
+## Як це працює
+
+<p align="center"><img src="../../assets/pipeline-uk.png" alt="П’ять етапів: 01 Прийом (до 40 слів без змін), 02 Очищення RAM, 03 Перезапис (CMU HIP Llama-3-8B або RAIW-12B), 04 9 перевірок, 05 Аудит і скидання (7 офлайн-детекторів)." width="100%"></p>
+
+1. **Англійська (`en`):** `hip-llama3-8b:latest` (`int8`, ~9.0 ГБ) — збирається локально з відкритого [`NousResearch/Meta-Llama-3-8B`](https://huggingface.co/NousResearch/Meta-Llama-3-8B) + офіційного адаптера CMU HIP [`YixuanEvenXu/Llama-3-8B-HIP-adapter`](https://huggingface.co/YixuanEvenXu/Llama-3-8B-HIP-adapter) (*«Base Models Look Human To AI Detectors»*, [`arXiv:2605.19516`](https://arxiv.org/abs/2605.19516)). До 5 прийнятих раундів (+1 бонус, до 2 траєкторій) із прогрес-сигналами MCP.
+2. **Українська й російська (`uk` / `ru`):** [`hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M`](https://huggingface.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF) (~8.5 ГБ) — до 4 обережних проходів (`temp 0.55–0.68`) і турнір абзаців із `XLM-RoBERTa` та захистом мови.
+
+<a id="сім-офлайн-детекторів"></a>
+### Сім офлайн-нейродетекторів
+
+Завантажуються один раз у `~/.cache/huggingface/hub` і працюють повністю без мережі (`HF_HUB_OFFLINE=1`):
+
+1. `GeorgeDrayson/modernbert-ai-detection-raid-mage`
+2. `yaful/MAGE`
+3. `fakespot-ai/roberta-base-ai-text-detection-v1`
+4. `desklib/ai-text-detector-v1.01` *(швидка перевірка всередині EN-циклу)*
+5. `rasbt/ai-text-detector-modernbert` *(контекст 8K)*
+6. `TrustSafeAI/RADAR-Vicuna-7B`
+7. `yaya36095/xlm-roberta-text-detector` *(багатомовний RU/UK)*
+
+### Інструменти MCP
+
+| Інструмент | Призначення |
+|---|---|
+| `polish_style(text, language="auto", mode="max")` | Повний автоматичний цикл редактури із захистом фактів, ізоляцією RAM і прогрес-сигналами |
+| `check_ai_score(text, language="auto")` | Лише діагностика: евристики + усі 7 локальних нейродетекторів |
+| `check_humanizer_status()` | Перевіряє Ollama, встановлені моделі та готовність `7/7` детекторів |
+
+## Ручне встановлення
+
+Вимоги: **Python 3.11+**, `curl` і запущена [Ollama](https://ollama.com/download).
+
+<details>
+<summary><b>Встановлення однією командою (macOS / Linux)</b></summary>
+
+```bash
+git clone https://github.com/rettargatted/style-editor.git ~/style-editor
+cd ~/style-editor
+./scripts/install.sh
+```
+
+Корисні прапорці:
+- `./scripts/install.sh --quant int4` — для машин із 8–12 ГБ RAM.
+- `./scripts/install.sh --skip-ru-uk` — пропустити RU/UK-модель (8.5 ГБ), якщо потрібна лише англійська.
+- `./scripts/install.sh --force` — примусово перезібрати моделі.
+
+</details>
+
+<details>
+<summary><b>Claude Code</b></summary>
+
+```bash
+claude mcp add -s user style-editor -e HF_HUB_OFFLINE=1 -- "$HOME/style-editor/.venv/bin/python" "$HOME/style-editor/server.py"
+```
+
+1. Додайте `"MCP_TOOL_TIMEOUT": "900000"` (15 хвилин) до `"env"` у `~/.claude/settings.json` (зберігши наявні параметри).
+2. Допишіть блок із [CLAUDE_INSTRUCTIONS.md](../../CLAUDE_INSTRUCTIONS.md) у кінець `~/.claude/CLAUDE.md`.
+3. Перезапустіть Claude Code і перевірте `claude mcp list` (`style-editor ... Connected`).
+
+</details>
+
+<details>
+<summary><b>Claude Desktop</b></summary>
+
+Додайте до `"mcpServers"` у файлі `claude_desktop_config.json` (`~/Library/Application Support/Claude/claude_desktop_config.json` на macOS):
+
+```json
+"style-editor": {
+  "command": "/path/to/style-editor/.venv/bin/python",
+  "args": ["/path/to/style-editor/server.py"],
+  "env": {
+    "HF_HUB_OFFLINE": "1"
+  }
+}
+```
+
+Вставте блок із [CLAUDE_INSTRUCTIONS.md](../../CLAUDE_INSTRUCTIONS.md) у **Settings → Profile → Personal Preferences** і перезапустіть Claude Desktop.
+
+</details>
+
+<details>
+<summary><b>Cursor, Codex та інші MCP-клієнти</b></summary>
+
+Додайте stdio MCP-сервер:
+- **Command:** `/path/to/style-editor/.venv/bin/python`
+- **Args:** `["/path/to/style-editor/server.py"]`
+- **Env:** `{ "HF_HUB_OFFLINE": "1" }`
+- **Таймаут:** `900000` мс (15 хвилин), якщо клієнт підтримує налаштування.
+
+</details>
+
+<details>
+<summary><b>Покрокове складання вручну</b></summary>
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+
+# 1. EN-модель (~9.0 ГБ int8; для 8–12 ГБ RAM — --quant int4)
+.venv/bin/python scripts/build_hip_llama3_8b.py --quant int8
+
+# 2. RU/UK-модель (~8.5 ГБ, за бажанням)
+ollama pull hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M
+
+# 3. Завантаження 7 офлайн-нейродетекторів (~7.2 ГБ)
+HF_HUB_DISABLE_XET=1 .venv/bin/python scripts/download_detectors.py
+
+# 4. Офлайн-перевірка
+HF_HUB_OFFLINE=1 .venv/bin/python scripts/verify.py --quick
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+</details>
+
+## Сумісність і залізо
+
+| Платформа / клієнт | Статус | Рекомендована конфігурація |
+|---|---|---|
+| macOS Apple Silicon (16 ГБ+ RAM) | **перевірено** | `--quant int8`, ~27 ГБ вільно (повна) / ~22 ГБ (лише EN) |
+| macOS / Linux (12 ГБ RAM) | підтримується | `--quant int4`, ~24 ГБ вільно (повна) / ~19 ГБ (лише EN) |
+| Linux + NVIDIA GPU | підтримується | `--quant int8` через Ollama |
+| Claude Code | **перевірено** | Глобальний stdio MCP + `MCP_TOOL_TIMEOUT=900000` |
+| Claude Desktop | підтримується | `claude_desktop_config.json` + прогрес-сигнали |
+| Cursor / Codex / MCP-клієнти | підтримується | Будь-який stdio MCP-клієнт (таймаут 15 хв) |
+| Веб-чати (ChatGPT, Claude.ai, Gemini) | лише правила | Промпт із [INSTALL.md](../../INSTALL.md#without-access-to-the-computer) |
+
+## Безпека й приватність
+
+- **Під час роботи немає зовнішніх запитів:** локальна Ollama на `127.0.0.1:11434` і детектори в режимі `HF_HUB_OFFLINE=1`.
+- **Немає акаунтів, ключів, телеметрії та історії чернеток:** відкритий Python-код.
+- **Немає прихованих змін конфігів:** інсталятор не редагує `~/.claude/` без вашого підтвердження.
+
+Деталі: [SECURITY.md](../../SECURITY.md)
+
+## Питання
+
+<details>
+<summary><b>Скільки це коштує?</b></summary>
+
+`style-editor` безкоштовний (ліцензія MIT) і не витрачає платні API-кредити. Потрібні лише оперативна пам’ять і ~19–28 ГБ на диску.
+
+</details>
+
+<details>
+<summary><b>Як швидко працює?</b></summary>
+
+- Короткі відповіді (`<40 слів` / `<240 символів`): **`<2 мс`** (повертаються без змін).
+- Повний прогін EN на Apple M4 (16 ГБ): зазвичай **3–12 хвилин**.
+- Повний прогін RU/UK: зазвичай **1–4 хвилини**.
+
+</details>
+
+<details>
+<summary><b>Як оновити або видалити?</b></summary>
+
+- **Оновити:** `git -C ~/style-editor pull`, потім `scripts/verify.py --quick`.
+- **Видалити:** точні команди в [SECURITY.md](../../SECURITY.md#removal).
+
+</details>
+
+## Документація
+
+| Файл | Зміст |
+|---|---|
+| [INSTALL.md](../../INSTALL.md) | Єдина інструкція встановлення для AI-агентів і fallback для веб-чатів |
+| [CLAUDE_INSTRUCTIONS.md](../../CLAUDE_INSTRUCTIONS.md) | Готовий системний промпт для Claude Code / Claude Desktop |
+| [SECURITY.md](../../SECURITY.md) | Що читає, пише, завантажує та як повністю видалити |
+| [AGENT_SETUP.md](../../AGENT_SETUP.md) | Перенаправлення на [INSTALL.md](../../INSTALL.md) |
+| [tests/test_guards.py](../../tests/test_guards.py) | Офлайн unit-тести схеми, пропуску коротких текстів і всіх фільтрів |
+
+<sub>[Ліцензія MIT](../../LICENSE). Проєкт заснований на підході CMU HIP (*«Base Models Look Human To AI Detectors»*, [`arXiv:2605.19516`](https://arxiv.org/abs/2605.19516)) для приватного локального редагування й досліджень стійкості детекторів. Ваги моделей підпадають під ліцензії їхніх авторів на Hugging Face.</sub>
