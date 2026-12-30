@@ -20,6 +20,26 @@ from pathlib import Path
 from typing import Literal
 
 import httpx
+
+# Cross-platform CPU thread cap so PyTorch/OpenMP detectors never starve the desktop UI
+_CPU_THREAD_CAP = str(min(4, max(2, (os.cpu_count() or 4) // 2)))
+for _env_key in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+    os.environ.setdefault(_env_key, _CPU_THREAD_CAP)
+os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+_torch_threads_configured = False
+
+
+def _configure_torch_threads(torch_module) -> None:
+    global _torch_threads_configured
+    if _torch_threads_configured:
+        return
+    try:
+        torch_module.set_num_threads(int(_CPU_THREAD_CAP))
+        _torch_threads_configured = True
+    except Exception:
+        pass
+
+
 from mcp.server.mcpserver import Context, MCPServer
 
 import config as app_config
@@ -107,7 +127,7 @@ XLM_DETECTOR_MODEL_ID = "yaya36095/xlm-roberta-text-detector"
 SUPERANNOTATE_MODEL_ID = "SuperAnnotate/ai-detector"
 FAST_DETECTGPT_MODEL_ID = "openai-community/gpt2-medium"
 
-KEEP_ALIVE = "3m"  # keep model hot across a full wave; explicitly unloaded before detectors and at exit
+KEEP_ALIVE = "2m"  # keep model hot across a full wave; explicitly unloaded before detectors and at exit
 CHUNK_MAX_CHARS = 1800
 REQUEST_TIMEOUT = 300.0
 TARGET_AI_PCT = 10  # Relentless zero-AI target across all local detectors
@@ -411,6 +431,7 @@ def _load_neural_detector():
     try:
         os.environ["HF_HUB_OFFLINE"] = "1"
         import torch
+        _configure_torch_threads(torch)
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
         logging.getLogger("transformers").setLevel(logging.ERROR)
 
@@ -466,6 +487,7 @@ def _load_desklib_detector():
     try:
         os.environ["HF_HUB_OFFLINE"] = "1"
         import torch
+        _configure_torch_threads(torch)
         import torch.nn as nn
         from huggingface_hub import hf_hub_download
         from safetensors.torch import load_file
@@ -527,6 +549,7 @@ def _load_modernbert_detector():
     try:
         os.environ["HF_HUB_OFFLINE"] = "1"
         import torch
+        _configure_torch_threads(torch)
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
         logging.getLogger("transformers").setLevel(logging.ERROR)
 
@@ -567,6 +590,7 @@ def _load_radar_detector():
     try:
         os.environ["HF_HUB_OFFLINE"] = "1"
         import torch
+        _configure_torch_threads(torch)
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
         logging.getLogger("transformers").setLevel(logging.ERROR)
 
@@ -622,6 +646,7 @@ def _load_raid_mage_detector():
     try:
         os.environ["HF_HUB_OFFLINE"] = "1"
         import torch
+        _configure_torch_threads(torch)
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
         logging.getLogger("transformers").setLevel(logging.ERROR)
 
@@ -662,6 +687,7 @@ def _load_mage_detector():
     try:
         os.environ["HF_HUB_OFFLINE"] = "1"
         import torch
+        _configure_torch_threads(torch)
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
         logging.getLogger("transformers").setLevel(logging.ERROR)
 
@@ -702,6 +728,7 @@ def _load_xlm_detector():
     try:
         os.environ["HF_HUB_OFFLINE"] = "1"
         import torch
+        _configure_torch_threads(torch)
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
         logging.getLogger("transformers").setLevel(logging.ERROR)
 
@@ -818,6 +845,7 @@ def _load_superannotate_detector():
     try:
         os.environ["HF_HUB_OFFLINE"] = "1"
         import torch
+        _configure_torch_threads(torch)
         import torch.nn as nn
         from huggingface_hub import snapshot_download
         from safetensors.torch import load_file
@@ -892,6 +920,7 @@ def _load_fast_detectgpt_detector():
     try:
         os.environ["HF_HUB_OFFLINE"] = "1"
         import torch
+        _configure_torch_threads(torch)
         from transformers import AutoModelForCausalLM, AutoTokenizer
         logging.getLogger("transformers").setLevel(logging.ERROR)
 
@@ -1725,6 +1754,21 @@ def _unload_model(client: httpx.Client, model: str) -> None:
         log.warning("Could not unload model %s: %s", model, exc)
 
 
+def _unload_all_ollama_models(client: httpx.Client) -> None:
+    """Unload every currently loaded Ollama model (e.g. a chat model) before detectors load."""
+    try:
+        resp = client.get(f"{OLLAMA_BASE_URL}/api/ps", timeout=5.0)
+        if resp.status_code != 200:
+            return
+        models = resp.json().get("models") or []
+        for m in models:
+            name = m.get("name") or m.get("model")
+            if name:
+                _unload_model(client, str(name))
+    except Exception:
+        pass
+
+
 def _ollama_generate(
     client: httpx.Client,
     *,
@@ -2411,6 +2455,7 @@ def _surgical_radar_repair_en(
                 replacements[idx] = alts
     finally:
         _unload_model(client, MODEL_EN)
+        _unload_all_ollama_models(client)
 
     if not replacements:
         return best_text, best_ev
@@ -2628,6 +2673,7 @@ def _run_en_batched_waves(
 
         # Unload Ollama ONCE at the end of the wave before loading calibrated detectors.
         _unload_model(client, MODEL_EN)
+        _unload_all_ollama_models(client)
 
         for u_idx, u in enumerate(pending, 1):
             is_short_bullet = u["is_list_item"] and len(u["orig"].split()) < 25
@@ -3095,6 +3141,7 @@ def _polish_style_sync(
                 )
                 if cancel_event is not None and cancel_event.is_set():
                     _unload_model(client, MODEL_EN)
+                    _unload_all_ollama_models(client)
                     _release_neural_detectors()
                     return fail("cancelled", status_val="CANCELLED")
 
@@ -3178,6 +3225,7 @@ def _polish_style_sync(
                 for should_rewrite, chunk in chunks:
                     if cancel_event is not None and cancel_event.is_set():
                         _unload_model(client, MODEL_MULTI)
+                        _unload_all_ollama_models(client)
                         _release_neural_detectors()
                         return fail("cancelled", status_val="CANCELLED")
                     if not should_rewrite:
@@ -3235,6 +3283,7 @@ def _polish_style_sync(
                             kept.append({"starts": chunk[:60], "reason": reason})
 
                 _unload_model(client, MODEL_MULTI)
+                _unload_all_ollama_models(client)
                 final_text = "\n\n".join(results).strip()
                 after = _analyze_ai_score(final_text, lang, use_neural=True, fast_en_only=False)
                 sentence_audit = _build_sentence_audit(final_text, lang, after, cfg, score_loaded_neural=True)
