@@ -3,6 +3,7 @@ set -euo pipefail
 
 QUANT="int8"
 SKIP_RU_UK=0
+WITH_CHAT=0
 FORCE=0
 
 while [[ $# -gt 0 ]]; do
@@ -15,12 +16,16 @@ while [[ $# -gt 0 ]]; do
       SKIP_RU_UK=1
       shift
       ;;
+    --with-chat)
+      WITH_CHAT=1
+      shift
+      ;;
     --force)
       FORCE=1
       shift
       ;;
     -h|--help)
-      echo "Usage: ./scripts/install.sh [--quant int8|int4] [--skip-ru-uk] [--force]"
+      echo "Usage: ./scripts/install.sh [--quant int8|int4] [--skip-ru-uk] [--with-chat] [--force]"
       exit 0
       ;;
     *)
@@ -90,17 +95,33 @@ else
   ollama pull "$RU_UK_MODEL"
 fi
 
-# 5. Download 7 offline neural detectors
+# 5. Optional best uncensored local chat model (verba-uncensored:latest from huihui_ai/qwen3-abliterated:14b)
+BASE_CHAT_MODEL="huihui_ai/qwen3-abliterated:14b"
+CHAT_MODEL="verba-uncensored:latest"
+echo ""
+if [[ "$WITH_CHAT" -eq 1 ]]; then
+  if [[ "$FORCE" -eq 0 ]] && ollama list | awk '{print $1}' | grep -qx "$CHAT_MODEL"; then
+    echo "=== Local chat model $CHAT_MODEL already installed (skipping) ==="
+  else
+    echo "=== Pulling $BASE_CHAT_MODEL and creating $CHAT_MODEL ==="
+    ollama pull "$BASE_CHAT_MODEL"
+    ollama create "$CHAT_MODEL" -f "$REPO_DIR/scripts/Modelfile.verba-uncensored"
+  fi
+else
+  echo "=== Optional: install uncensored chat model with --with-chat (or ollama pull dolphin3:8b for fast 4.9 GB option) ==="
+fi
+
+# 6. Download 7 offline neural detectors
 echo ""
 echo "=== Downloading 7 offline neural detectors ==="
 "$REPO_DIR/.venv/bin/python" "$REPO_DIR/scripts/download_detectors.py"
 
-# 6. Quick verification
+# 7. Quick verification
 echo ""
 echo "=== Running quick verification ==="
 HF_HUB_OFFLINE=1 "$REPO_DIR/.venv/bin/python" "$REPO_DIR/scripts/verify.py" --quick
 
-# 7. Print exact standalone & client registration snippets
+# 8. Print exact standalone & client registration snippets
 cat <<EOF
 
 === Installation Complete! ===

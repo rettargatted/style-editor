@@ -3,6 +3,7 @@ param(
     [ValidateSet("int8", "int4")]
     [string]$Quant = "int8",
     [switch]$SkipRuUk,
+    [switch]$WithChat,
     [switch]$Force
 )
 
@@ -91,21 +92,39 @@ if ($SkipRuUk) {
     if ($LASTEXITCODE -ne 0) { throw "Failed to pull RU/UK model." }
 }
 
-# 5. Download 7 offline neural detectors
+# 5. Optional best uncensored local chat model (verba-uncensored:latest from huihui_ai/qwen3-abliterated:14b)
+$BaseChatModel = "huihui_ai/qwen3-abliterated:14b"
+$ChatModel = "verba-uncensored:latest"
+Write-Host ""
+if ($WithChat) {
+    if ((-not $Force) -and ($InstalledModels -match "(?m)^verba-uncensored:latest\b")) {
+        Write-Host "=== Local chat model $ChatModel already installed (skipping) ==="
+    } else {
+        Write-Host "=== Pulling $BaseChatModel and creating $ChatModel ==="
+        & ollama pull $BaseChatModel
+        if ($LASTEXITCODE -ne 0) { throw "Failed to pull $BaseChatModel." }
+        & ollama create $ChatModel -f (Join-Path $RepoDir "scripts\Modelfile.verba-uncensored")
+        if ($LASTEXITCODE -ne 0) { throw "Failed to create $ChatModel." }
+    }
+} else {
+    Write-Host "=== Optional: install uncensored chat model with -WithChat (or ollama pull dolphin3:8b for fast 4.9 GB option) ==="
+}
+
+# 6. Download 7 offline neural detectors
 Write-Host ""
 Write-Host "=== Downloading 7 offline neural detectors ==="
 $env:HF_HUB_DISABLE_XET = "1"
 & $VenvPy (Join-Path $RepoDir "scripts\download_detectors.py")
 if ($LASTEXITCODE -ne 0) { throw "Failed to download offline neural detectors." }
 
-# 6. Quick verification
+# 7. Quick verification
 Write-Host ""
 Write-Host "=== Running quick verification ==="
 $env:HF_HUB_OFFLINE = "1"
 & $VenvPy (Join-Path $RepoDir "scripts\verify.py") --quick
 if ($LASTEXITCODE -ne 0) { throw "Quick verification failed." }
 
-# 7. Print launch & client registration snippets
+# 8. Print launch & client registration snippets
 $ServerPy = Join-Path $RepoDir "server.py"
 $UiPy = Join-Path $RepoDir "ui.py"
 $CliPy = Join-Path $RepoDir "cli.py"

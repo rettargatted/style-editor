@@ -1,8 +1,10 @@
 <p align="center"><a href="#installation"><img src="assets/cover-en.png" alt="style-editor: write with AI, sound like a human. A local MCP manuscript proofing card showing AI clichés removed while exact figures (14%, 2 hours) stay intact." width="100%"></a></p>
 
-<h1 align="center">style-editor</h1>
+<h1 align="center">Verba <small>(style-editor)</small></h1>
 
-<p align="center"><b>A 100% local AI Humanizer (EN / RU / UK): use it standalone in your own Web Chat UI or Terminal CLI, or plug it into ANY AI assistant via MCP so every draft comes back clean automatically.</b></p>
+<p align="center"><img src="assets/verba-logo.svg" alt="Verba logo" width="64" height="64"></p>
+
+<p align="center"><b>A 100% local AI Hub &amp; 9-Detector Humanizer (EN / RU / UK): Telegram-macOS inspired Light &amp; Dark desktop app with an uncensored local AI chat (<code>dolphin3:8b</code>), GitHub auto-updater, and MCP server for ANY AI assistant.</b></p>
 
 <p align="center" id="languages">
 <b>English</b> · <a href="docs/i18n/uk.md">Українська</a> · <a href="README.ru.md">Русский</a>
@@ -25,7 +27,7 @@ A web chat cannot install local models. In a web chat, the same message applies 
 <a href="https://github.com/rettargatted/style-editor/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/rettargatted/style-editor/test.yml?branch=main&style=flat-square&label=tests" alt="CI test status"></a>
 <a href="#compatibility-and-hardware"><img src="https://img.shields.io/badge/platforms-macOS_%C2%B7_Windows_%C2%B7_Linux-1c211f?style=flat-square" alt="Platforms: macOS, Windows, Linux"></a>
 <a href="#how-it-works"><img src="https://img.shields.io/badge/languages-EN_%C2%B7_RU_%C2%B7_UK-1f7a5c?style=flat-square" alt="Languages: EN, RU, UK"></a>
-<a href="#seven-offline-detectors"><img src="https://img.shields.io/badge/offline_detectors-7-1c211f?style=flat-square" alt="7 offline neural detectors"></a>
+<a href="#nine-offline-detectors"><img src="https://img.shields.io/badge/offline_detectors-9-1c211f?style=flat-square" alt="9 offline neural detectors"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-1c211f?style=flat-square" alt="MIT licence"></a>
 </p>
 
@@ -35,10 +37,11 @@ A web chat cannot install local models. In a web chat, the same message applies 
 
 ## Two ways to use it
 
-1. **Standalone Studio Workbench (no AI client needed)** — open the full local Web Chat UI (`ui.py`, `http://127.0.0.1:7860`) featuring:
-   - Built-in **7-detector traffic-light inspector** (all 7 offline neural detectors including `MAGE Longformer` & `RADAR-Vicuna-7B` — a local GPTZero-twin check with green/yellow/red sentence highlighting and click-to-inspect diagnosis, zero external checker site needed).
-   - **Live diagnostic console** (`INFO` / `WARN` / `ERROR` filters, copy/clear) + real-time progress bar and **Cancel**.
-   - **Granular settings modal** with **Sync Chat ↔ AI (MCP)** toggle (mirror settings automatically OR keep separate profiles for the local chat and your connected AI assistant, stored atomically in `~/.style-editor/config.json`), Dark/Light/System theme, and RU/EN/UK UI.
+1. **Standalone Verba Hub (`ui.py`, `http://127.0.0.1:7860`)** — native Telegram-macOS style Light &amp; Dark studio (automatically follows OS theme) with:
+   - **Split workspaces:** `✦ Humanizer` + `◈ Uncensored Local AI Chat` (`dolphin3:8b`, live token-by-token streaming, Model Control Deck sliders, presets, safe Markdown + 1-click **Humanize this reply** bridge).
+   - Built-in **9-detector traffic-light gate** (including **`SuperAnnotate/ai-detector`**, **`MAGE Longformer`**, **`RADAR-Vicuna-7B`**, and **`Fast-DetectGPT`** — matching ZeroGPT/GPTZero locally with clickable green/yellow/red sentence diagnostics).
+   - **Built-in GitHub Auto-Updater (`updater.py`)** — checks `rettargatted/style-editor` on launch and safely pulls updates for end users without ever overwriting local developer edits or `.venv`.
+   - **Live diagnostic console** (`INFO` / `WARN` / `ERROR` filters, copy/clear) + real-time progress bar, **Cancel**, and dual-profile **Sync Chat ↔ AI (MCP)** (`~/.style-editor/config.json` &amp; `chats.json`).
    ```bash
    # macOS / Linux
    .venv/bin/python ui.py --open
@@ -87,18 +90,20 @@ Everything runs locally on your own hardware via [Ollama](https://ollama.com/dow
 1. **English (`en`):** `hip-llama3-8b:latest` (`int8`, ~9.0 GB) — built locally from ungated [`NousResearch/Meta-Llama-3-8B`](https://huggingface.co/NousResearch/Meta-Llama-3-8B) + official CMU HIP adapter [`YixuanEvenXu/Llama-3-8B-HIP-adapter`](https://huggingface.co/YixuanEvenXu/Llama-3-8B-HIP-adapter) (*"Base Models Look Human To AI Detectors"*, [`arXiv:2605.19516`](https://arxiv.org/abs/2605.19516)). Uses a **Batched Hot-Ollama Wave Engine**: keeps `Llama-3-8B` warm across all pending paragraphs/bullets in a wave (up to **6 waves × 2 trajectories = 12**, dynamic `num_ctx`, 5 rounds in Wave 1), unloads once per wave, and audits with the calibrated EN detectors (`Desklib` on `>= 80` words, `RAID+MAGE` + `RoBERTa` on all lengths, skipping 7.5s `Desklib` load on `< 80`-word fragments, plus 3-round fast path for short bullets and full-document exit gate) until `READY`.
 2. **Russian & Ukrainian (`ru` / `uk`):** [`hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M`](https://huggingface.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF) (~8.5 GB) — runs up to **5 waves × 4 = 20** progressive passes (`temp 0.55–0.78`, alternating chaining from best valid output, dynamic `num_ctx`) plus a paragraph tournament on any paragraph scoring `> 10%`, guided by multilingual `XLM-RoBERTa`.
 
-<a id="seven-offline-detectors"></a>
-### Seven offline neural detectors
+<a id="nine-offline-detectors"></a>
+### Nine offline neural detectors
 
 Downloaded once to `~/.cache/huggingface/hub` and loaded strictly offline (`HF_HUB_OFFLINE=1`):
 
 1. `GeorgeDrayson/modernbert-ai-detection-raid-mage`
 2. `yaful/MAGE`
 3. `fakespot-ai/roberta-base-ai-text-detection-v1`
-4. `desklib/ai-text-detector-v1.01` *(fast primary check inside EN loops)*
+4. `desklib/ai-text-detector-v1.01`
 5. `rasbt/ai-text-detector-modernbert` *(8K context)*
-6. `TrustSafeAI/RADAR-Vicuna-7B`
+6. `TrustSafeAI/RADAR-Vicuna-7B` *(paraphrase detector)*
 7. `yaya36095/xlm-roberta-text-detector` *(multilingual RU/UK)*
+8. `SuperAnnotate/ai-detector` *(RoBERTa-large trained on 44k RAID + 14 LLMs; catches short & paraphrased AI prose)*
+9. `openai-community/gpt2-medium` *(zero-shot ICLR 2024 **Fast-DetectGPT** conditional probability curvature)*
 
 ### MCP tools exposed
 

@@ -104,6 +104,8 @@ RADAR_MODEL_ID = "TrustSafeAI/RADAR-Vicuna-7B"
 RAID_MAGE_MODEL_ID = "GeorgeDrayson/modernbert-ai-detection-raid-mage"
 MAGE_MODEL_ID = "yaful/MAGE"
 XLM_DETECTOR_MODEL_ID = "yaya36095/xlm-roberta-text-detector"
+SUPERANNOTATE_MODEL_ID = "SuperAnnotate/ai-detector"
+FAST_DETECTGPT_MODEL_ID = "openai-community/gpt2-medium"
 
 KEEP_ALIVE = "3m"  # keep model hot across a full wave; explicitly unloaded before detectors and at exit
 CHUNK_MAX_CHARS = 1800
@@ -154,6 +156,10 @@ _mage_detector_cache: tuple | None = None
 _mage_detector_failed: bool = False
 _xlm_detector_cache: tuple | None = None
 _xlm_detector_failed: bool = False
+_superannotate_detector_cache: tuple | None = None
+_superannotate_detector_failed: bool = False
+_fast_detectgpt_cache: tuple | None = None
+_fast_detectgpt_failed: bool = False
 
 _INVISIBLE_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\u00ad]")
 _WEIRD_SPACES_RE = re.compile(r"[\u00a0\u2000-\u200a\u202f\u205f\u3000]")
@@ -802,14 +808,139 @@ def _sentence_pattern_reasons(sent: str, lang: Literal["en", "ru", "uk"], max_w:
     return reasons
 
 
+def _load_superannotate_detector():
+    """Lazy-load SuperAnnotate/ai-detector (custom RoBERTa-large + single-logit CLS head trained on RAID + 14 LLMs)."""
+    global _superannotate_detector_cache, _superannotate_detector_failed
+    if _superannotate_detector_cache is not None:
+        return _superannotate_detector_cache
+    if _superannotate_detector_failed:
+        return None
+    try:
+        os.environ["HF_HUB_OFFLINE"] = "1"
+        import torch
+        import torch.nn as nn
+        from huggingface_hub import snapshot_download
+        from safetensors.torch import load_file
+        from transformers import AutoTokenizer, RobertaConfig, RobertaModel
+        logging.getLogger("transformers").setLevel(logging.ERROR)
+
+        sa_dir = snapshot_download(SUPERANNOTATE_MODEL_ID, local_files_only=True)
+        sd = load_file(os.path.join(sa_dir, "model.safetensors"))
+        cfg = RobertaConfig(
+            vocab_size=50265,
+            hidden_size=1024,
+            num_hidden_layers=24,
+            num_attention_heads=16,
+            intermediate_size=4096,
+            max_position_embeddings=514,
+            type_vocab_size=1,
+            pad_token_id=1,
+            bos_token_id=0,
+            eos_token_id=2,
+            layer_norm_eps=1e-5,
+        )
+        roberta = RobertaModel(cfg, add_pooling_layer=False)
+        rob_sd = {k[len("roberta."):]: v for k, v in sd.items() if k.startswith("roberta.")}
+        roberta.load_state_dict(rob_sd, strict=True)
+        dense = nn.Linear(1024, 1)
+        dense.load_state_dict({"weight": sd["dense.weight"], "bias": sd["dense.bias"]})
+        roberta.eval()
+        dense.eval()
+        tok = AutoTokenizer.from_pretrained(sa_dir, local_files_only=True)
+        _superannotate_detector_cache = (tok, roberta, dense, torch)
+        log.info("Loaded SuperAnnotate RAID detector: %s", SUPERANNOTATE_MODEL_ID)
+        return _superannotate_detector_cache
+    except Exception as exc:
+        _superannotate_detector_failed = True
+        log.warning("SuperAnnotate RAID detector unavailable: %s", exc)
+        return None
+
+
+def _superannotate_ai_score_en(text: str) -> int | None:
+    """Return SuperAnnotate RoBERTa-large AI probability 0..100% (Orwell=1.3%, News=2.7%, Claude=71%, Short AI=74%)."""
+    loaded = _load_superannotate_detector()
+    if loaded is None:
+        return None
+    tok, roberta, dense, torch = loaded
+    ids = tok.encode(text, add_special_tokens=False)
+    if not ids:
+        return 0
+    win = 480
+    stride = 400
+    probs: list[float] = []
+    with torch.no_grad():
+        for start in range(0, len(ids), stride):
+            chunk_ids = ids[start : start + win]
+            if len(chunk_ids) < 10 and probs:
+                break
+            input_ids = torch.tensor([[0] + chunk_ids + [2]], dtype=torch.long)
+            h = roberta(input_ids=input_ids).last_hidden_state
+            prob = torch.sigmoid(dense(h[:, 0, :])).item()
+            probs.append(prob)
+            if start + win >= len(ids):
+                break
+    return int(round((sum(probs) / len(probs)) * 100.0))
+
+
+def _load_fast_detectgpt_detector():
+    """Lazy-load GPT-2 medium for ICLR 2024 Fast-DetectGPT conditional probability curvature scoring."""
+    global _fast_detectgpt_cache, _fast_detectgpt_failed
+    if _fast_detectgpt_cache is not None:
+        return _fast_detectgpt_cache
+    if _fast_detectgpt_failed:
+        return None
+    try:
+        os.environ["HF_HUB_OFFLINE"] = "1"
+        import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+        logging.getLogger("transformers").setLevel(logging.ERROR)
+
+        tok = AutoTokenizer.from_pretrained(FAST_DETECTGPT_MODEL_ID, local_files_only=True)
+        mdl = AutoModelForCausalLM.from_pretrained(FAST_DETECTGPT_MODEL_ID, local_files_only=True)
+        mdl.eval()
+        _fast_detectgpt_cache = (tok, mdl, torch)
+        log.info("Loaded Fast-DetectGPT curvature model: %s", FAST_DETECTGPT_MODEL_ID)
+        return _fast_detectgpt_cache
+    except Exception as exc:
+        _fast_detectgpt_failed = True
+        log.warning("Fast-DetectGPT model unavailable: %s", exc)
+        return None
+
+
+def _fast_detectgpt_score_en(text: str) -> int | None:
+    """Return zero-shot Fast-DetectGPT curvature mapped to 0..100% (diagnostic token-smoothness signal)."""
+    loaded = _load_fast_detectgpt_detector()
+    if loaded is None:
+        return None
+    tok, mdl, torch = loaded
+    enc = tok(text, truncation=True, max_length=512, return_tensors="pt")
+    input_ids = enc["input_ids"]
+    if input_ids.shape[1] < 8:
+        return None
+    with torch.no_grad():
+        logits = mdl(input_ids).logits[:, :-1, :].float()
+        labels = input_ids[:, 1:].unsqueeze(-1)
+        lprobs = torch.log_softmax(logits, dim=-1)
+        p = torch.exp(lprobs)
+        log_p_tok = lprobs.gather(dim=-1, index=labels).squeeze(-1)
+        mu = (p * lprobs).sum(dim=-1)
+        var = (p * (lprobs - mu.unsqueeze(-1)).pow(2)).sum(dim=-1)
+        curv = (log_p_tok - mu).sum().item() / math.sqrt(max(var.sum().item(), 1e-6))
+    # Calibrated logistic mapping (positive high curvature = unusually predictable/smooth tokens)
+    prob = 100.0 / (1.0 + math.exp(-0.9 * (curv - 0.8)))
+    return int(round(max(0.0, min(100.0, prob))))
+
+
 def _all_detectors_dict(ev: dict) -> dict[str, int | None]:
     return {
         "desklib": ev.get("desklib_ai_pct"),
         "raid_mage": ev.get("raid_mage_ai_pct"),
+        "superannotate": ev.get("superannotate_ai_pct"),
         "roberta": ev.get("roberta_ai_pct"),
         "modernbert": ev.get("modernbert_ai_pct"),
         "mage": ev.get("mage_ai_pct"),
         "radar": ev.get("radar_paraphrase_pct"),
+        "fast_detectgpt": ev.get("fast_detectgpt_pct"),
         "xlm": ev.get("xlm_ai_pct"),
     }
 
@@ -943,6 +1074,8 @@ def _evaluate_traffic_light(
         mage = ev.get("mage_ai_pct")
         radar = ev.get("radar_paraphrase_pct")
         mb = ev.get("modernbert_ai_pct")
+        sa = ev.get("superannotate_ai_pct")
+        fdg = ev.get("fast_detectgpt_pct")
 
         primary_fail: list[str] = []
         paraphrase_fail: list[str] = []
@@ -954,12 +1087,14 @@ def _evaluate_traffic_light(
             primary_fail.append(f"RAID+MAGE {rm}% > {rm_thr}%")
         if rob is not None and rob > int(p.get("target_roberta_pct", 25)):
             primary_fail.append(f"RoBERTa {rob}% > {p.get('target_roberta_pct', 25)}%")
+        sa_thr = int(p.get("target_superannotate_pct", 20))
+        if sa is not None and sa > sa_thr:
+            primary_fail.append(f"SuperAnnotate {sa}% > {sa_thr}%")
 
         if strict_gate and not short_en:
-            if mage is not None and mage > int(p.get("target_mage_pct", 30)):
-                paraphrase_fail.append(f"MAGE Longformer {mage}% > {p.get('target_mage_pct', 30)}%")
-            if radar is not None and radar > int(p.get("target_radar_pct", 35)):
-                paraphrase_fail.append(f"RADAR Paraphrase {radar}% > {p.get('target_radar_pct', 35)}%")
+            # MAGE Longformer & Fast-DetectGPT remain diagnostic-only (false-positived GPTZERO_HUMAN_89 & Orwell).
+            if radar is not None and radar > int(p.get("target_radar_pct", 20)):
+                paraphrase_fail.append(f"RADAR Paraphrase {radar}% > {p.get('target_radar_pct', 20)}%")
             if mb is not None and mb > int(p.get("target_modernbert_pct", 25)):
                 paraphrase_fail.append(f"ModernBERT-8K {mb}% > {p.get('target_modernbert_pct', 25)}%")
 
@@ -1081,6 +1216,7 @@ def _release_neural_detectors() -> None:
     """Drop all cached PyTorch neural detectors from unified RAM before running Ollama 8B/12B."""
     global _neural_detector_cache, _desklib_detector_cache, _modernbert_detector_cache
     global _radar_detector_cache, _raid_mage_detector_cache, _mage_detector_cache, _xlm_detector_cache
+    global _superannotate_detector_cache, _fast_detectgpt_cache
     had_any = any(
         x is not None
         for x in (
@@ -1091,6 +1227,8 @@ def _release_neural_detectors() -> None:
             _raid_mage_detector_cache,
             _mage_detector_cache,
             _xlm_detector_cache,
+            _superannotate_detector_cache,
+            _fast_detectgpt_cache,
         )
     )
     if not had_any:
@@ -1102,6 +1240,8 @@ def _release_neural_detectors() -> None:
     _raid_mage_detector_cache = None
     _mage_detector_cache = None
     _xlm_detector_cache = None
+    _superannotate_detector_cache = None
+    _fast_detectgpt_cache = None
     gc.collect()
     try:
         import torch
@@ -1116,7 +1256,7 @@ def _release_neural_detectors() -> None:
 
 def _en_rhythm_stats(text: str) -> tuple[float, float, int]:
     """Return (sentence_length_CV, avg_sentence_words, max_sentence_words) for English prose."""
-    sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.strip()) if len(s.strip()) > 3]
+    sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", text.strip()) if len(s.strip()) > 3]
     if not sents:
         return 0.0, 0.0, 0
     lens = [len(re.findall(r"\w+", s)) for s in sents]
@@ -1329,6 +1469,8 @@ def _analyze_ai_score(
     raid_mage_pct: int | None = None
     mage_pct: int | None = None
     radar_pct: int | None = None
+    superannotate_pct: int | None = None
+    fast_detectgpt_pct: int | None = None
     xlm_pct: int | None = None
     neural_pct: int | None = None
     flagged_sentences: list[dict] = []
@@ -1343,20 +1485,32 @@ def _analyze_ai_score(
             else:
                 combined = heuristic_pct
         elif calibrated_en_only:
-            # Fast 3-detector GPTZero/ZeroGPT-calibrated EN pass (skips 4.4 GB RADAR/MAGE/ModernBERT-8K).
-            # When skip_desklib=True (short EN <40 words), skips the 7.5s Desklib load and its short-text bias.
+            # Fast calibrated EN pass: skips noisy MAGE/Fast-DetectGPT inside wave loop
+            # (both still run once in the final full 9-detector diagnostic audit).
+            # SuperAnnotate RAID runs even on short EN (>=10 words) — catches short AI prose reliably!
             roberta_pct = _neural_ai_score_en(cleaned)
             desklib_pct = None if skip_desklib else _desklib_ai_score_en(cleaned)
             raid_mage_pct = _raid_mage_ai_score_en(cleaned)
-            cal_vals = [x for x in (desklib_pct, raid_mage_pct, roberta_pct) if x is not None]
+            superannotate_pct = _superannotate_ai_score_en(cleaned)
+            if not skip_desklib:
+                modernbert_pct = _modernbert_ai_score_en(cleaned)
+            cal_vals = [
+                x
+                for x in (desklib_pct, raid_mage_pct, roberta_pct, superannotate_pct, modernbert_pct)
+                if x is not None
+            ]
             if cal_vals:
                 neural_pct = max(cal_vals)
                 if desklib_pct is not None and desklib_pct > EN_TARGET_DESKLIB:
                     issues.insert(0, f"нейродетектор Desklib DeBERTa: {desklib_pct}% AI")
                 if raid_mage_pct is not None and raid_mage_pct > (20 if skip_desklib else 15):
                     issues.insert(0, f"нейродетектор RAID+MAGE ModernBERT: {raid_mage_pct}% AI")
+                if superannotate_pct is not None and superannotate_pct > 20:
+                    issues.insert(0, f"нейродетектор SuperAnnotate RAID: {superannotate_pct}% AI")
                 if roberta_pct is not None and roberta_pct > 25:
                     issues.insert(0, f"нейродетектор RoBERTa: {roberta_pct}% AI")
+                if modernbert_pct is not None and modernbert_pct > 25:
+                    issues.insert(0, f"нейродетектор ModernBERT-8K: {modernbert_pct}% AI")
                 combined = int(round(0.80 * neural_pct + 0.20 * heuristic_pct))
             else:
                 combined = heuristic_pct
@@ -1365,26 +1519,28 @@ def _analyze_ai_score(
             desklib_pct = _desklib_ai_score_en(cleaned)
             modernbert_pct = _modernbert_ai_score_en(cleaned)
             raid_mage_pct = _raid_mage_ai_score_en(cleaned)
+            superannotate_pct = _superannotate_ai_score_en(cleaned)
             mage_pct = _mage_ai_score_en(cleaned)
             radar_pct = _radar_paraphrase_score_en(cleaned)
+            fast_detectgpt_pct = _fast_detectgpt_score_en(cleaned)
             valid_neural = [
-                x for x in (roberta_pct, desklib_pct, modernbert_pct, raid_mage_pct, mage_pct, radar_pct)
+                x for x in (roberta_pct, desklib_pct, modernbert_pct, raid_mage_pct, superannotate_pct, mage_pct, radar_pct)
                 if x is not None
             ]
             if valid_neural:
-                # Anchor EN score on calibrated RAID+MAGE+ModernBERT-8K ensemble (matched GPTZero 5.0b 5/5)
-                # combined with median of base models and RADAR paraphrase score.
                 base_vals = sorted(
-                    x for x in (roberta_pct, desklib_pct, modernbert_pct, raid_mage_pct, mage_pct)
+                    x for x in (roberta_pct, desklib_pct, modernbert_pct, raid_mage_pct, superannotate_pct, mage_pct)
                     if x is not None
                 )
                 base_score = base_vals[len(base_vals) // 2] if base_vals else 0
-                strong_checks = [x for x in (raid_mage_pct, mage_pct, radar_pct) if x is not None]
+                strong_checks = [x for x in (raid_mage_pct, superannotate_pct, mage_pct, radar_pct) if x is not None]
                 if roberta_pct is not None and roberta_pct > 45:
                     strong_checks.append(roberta_pct)
                 if modernbert_pct is not None and modernbert_pct > 25:
                     strong_checks.append(modernbert_pct)
                 neural_pct = max([base_score] + strong_checks) if strong_checks else base_score
+                if superannotate_pct is not None and superannotate_pct > 25:
+                    issues.insert(0, f"нейродетектор SuperAnnotate RAID: {superannotate_pct}% AI")
                 if raid_mage_pct is not None and raid_mage_pct > 25:
                     issues.insert(0, f"нейродетектор RAID+MAGE ModernBERT: {raid_mage_pct}% AI")
                 if mage_pct is not None and mage_pct > 25:
@@ -1397,6 +1553,8 @@ def _analyze_ai_score(
                     issues.insert(0, f"нейродетектор ModernBERT-8K: {modernbert_pct}% AI")
                 if roberta_pct is not None and roberta_pct > 20:
                     issues.insert(0, f"нейродетектор RoBERTa: {roberta_pct}% AI")
+                if fast_detectgpt_pct is not None and fast_detectgpt_pct > 65:
+                    issues.insert(0, f"Fast-DetectGPT кривизна: {fast_detectgpt_pct}% AI")
                 if neural_pct > 20:
                     flagged_sentences = _sentence_level_audit_en(cleaned, top_k=4)
                 combined = int(round(0.80 * neural_pct + 0.20 * heuristic_pct))
@@ -1419,11 +1577,13 @@ def _analyze_ai_score(
         "score_pct": combined,
         "neural_ai_pct": neural_pct,
         "raid_mage_ai_pct": raid_mage_pct,
+        "superannotate_ai_pct": superannotate_pct,
         "mage_ai_pct": mage_pct,
         "roberta_ai_pct": roberta_pct,
         "desklib_ai_pct": desklib_pct,
         "modernbert_ai_pct": modernbert_pct,
         "radar_paraphrase_pct": radar_pct,
+        "fast_detectgpt_pct": fast_detectgpt_pct,
         "xlm_ai_pct": xlm_pct,
         "heuristic_ai_pct": heuristic_pct,
         "issues": issues,
@@ -1518,6 +1678,12 @@ def _group_prose_chunks(
         if not rewrite:
             flush()
             grouped.append((False, content))
+            continue
+
+        # Never glue Markdown prose lists onto adjacent prose paragraphs so paragraph breaks stay intact.
+        if _split_prose_list(content) is not None:
+            flush()
+            grouped.append((True, content))
             continue
 
         if len(content) > max_chars:
@@ -1708,9 +1874,10 @@ def _fix_sentence_caps_en(text: str) -> str:
 
 
 def _preserve_terminal_punct(original: str, rewritten: str) -> str:
-    """Restore a trailing period when the original sentence ended with '.' and the rewrite dropped it."""
+    """Fix stray spaces before punctuation and restore a trailing period when dropped."""
+    cleaned = re.sub(r"[ \t]+([.,;:])", r"\1", rewritten)
     orig_s = original.rstrip()
-    rew_s = rewritten.rstrip()
+    rew_s = cleaned.rstrip()
     if (
         orig_s.endswith(".")
         and not orig_s.endswith("...")
@@ -1718,7 +1885,7 @@ def _preserve_terminal_punct(original: str, rewritten: str) -> str:
         and rew_s[-1] not in ".!?:;\"»”)"
     ):
         return f"{rew_s}."
-    return rewritten
+    return cleaned
 
 
 def _content_stems(text: str) -> set[str]:
@@ -1857,6 +2024,11 @@ def _is_output_sane(original: str, rewritten: str, language: str) -> tuple[bool,
         rew_days = {w.lower() for w in re.findall(r"\b[A-Za-z]+\b", rewritten)} & _EN_WEEKDAYS
         if rew_days - orig_days:
             return False, f"выдуманный день недели: {', '.join(sorted(rew_days - orig_days))}"
+        clock_rx = re.compile(r"\b\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)\b", re.I)
+        orig_times = {re.sub(r"[\s.]", "", t.lower()) for t in clock_rx.findall(original)}
+        rew_times = {re.sub(r"[\s.]", "", t.lower()) for t in clock_rx.findall(rewritten)}
+        if rew_times - orig_times:
+            return False, f"выдуманное время: {', '.join(sorted(rew_times - orig_times)[:3])}"
         if re.search(r"(?<![A-Za-z'])i(?![A-Za-z'])", rewritten) and not re.search(
             r"(?<![A-Za-z'])i(?![A-Za-z'])", original
         ):
@@ -1897,16 +2069,76 @@ def _is_output_sane(original: str, rewritten: str, language: str) -> tuple[bool,
     return True, "ok"
 
 
+def _structural_deparaphrase_en(
+    client: httpx.Client,
+    chunk: str,
+    *,
+    model: str = "dolphin3:8b",
+    seed: int = 42,
+) -> str:
+    """
+    Stage-0 structural de-paraphrase using local uncensored dolphin3:8b to break 1-to-1 AI essay
+    symmetry (crushing GPTZero 5.0b 'Possible AI Paraphrasing' & RADAR) before HIP waves.
+    Falls back cleanly to original `chunk` if sanity/fact guards reject the output.
+    """
+    prompt = (
+        "Rewrite the passage below like a practical human editor restructuring the sentences for clarity "
+        "and natural rhythm. Break rigid AI symmetry by mixing shorter direct sentences (6-12 words) "
+        "with longer explanatory ones (20-28 words), and reorder clauses where it reads more naturally. "
+        "Strict rules:\n"
+        "- Preserve paragraph breaks.\n"
+        "- Keep EVERY concrete fact, number, unit, time, day, URL, quote, and inline code EXACT.\n"
+        "- Do NOT invent new numbers, weekdays, examples, or personal opinions (no 'I/my/we/our' unless present).\n"
+        "- Do NOT add slang, ellipses (...), exclamation marks, rhetorical questions, parentheses, or markdown bold.\n"
+        "- Do NOT use AI clichés (delve, leverage, seamless, pivotal, foster, furthermore, moreover, additionally).\n"
+        "- Output ONLY the rewritten passage with no preamble or notes.\n\n"
+        f"{chunk.strip()}"
+    )
+    try:
+        raw = _ollama_chat(
+            client,
+            model=model,
+            messages=[{"role": "user", "content": prompt}],
+            options={
+                "temperature": 0.85,
+                "top_p": 0.92,
+                "repeat_penalty": 1.06,
+                "num_ctx": 2048,
+                "num_predict": 1024,
+                "seed": seed,
+            },
+        )
+    except Exception as exc:
+        log.warning("Stage-0 structural de-paraphrase skipped (%s)", exc)
+        return chunk
+    cleaned = _preserve_terminal_punct(
+        chunk,
+        _fix_sentence_caps_en(
+            _restore_code_marks(chunk, _clean_invisible(raw, normalize_en_quotes=True))
+        ),
+    )
+    if not cleaned or cleaned.strip().lower() == chunk.strip().lower():
+        return chunk
+    ok, reason = _is_output_sane(chunk, cleaned, "en")
+    if not ok:
+        log.warning("Stage-0 structural de-paraphrase rejected (%s); using original.", reason)
+        return chunk
+    log.info("Stage-0 structural de-paraphrase accepted via %s (seed=%d)", model, seed)
+    return cleaned
+
+
 def _en_candidate_key(analysis: dict) -> tuple[int, int, int, int]:
-    """Rank EN candidates by GPTZero/ZeroGPT-calibrated predictors (Desklib, RAID+MAGE, RoBERTa) first, then tie-breakers."""
-    rm = analysis.get("raid_mage_ai_pct") or 0
-    mg = analysis.get("mage_ai_pct") or 0
-    mb = analysis.get("modernbert_ai_pct") or 0
-    rad = analysis.get("radar_paraphrase_pct") or 0
-    rob = analysis.get("roberta_ai_pct") or 0
-    desk = analysis.get("desklib_ai_pct") or 0
+    """Rank EN candidates by the 6 empirically calibrated GPTZero/ZeroGPT predictors (MAGE/FDG diagnostic-only)."""
+    rm = analysis.get("raid_mage_ai_pct")
+    sa = analysis.get("superannotate_ai_pct")
+    mb = analysis.get("modernbert_ai_pct")
+    rad = analysis.get("radar_paraphrase_pct")
+    rob = analysis.get("roberta_ai_pct")
+    desk = analysis.get("desklib_ai_pct")
     score = analysis["score_pct"]
-    return (max(desk, rm, rob), desk + rm + rob, mb + mg + rad, score)
+    vals = [x for x in (desk, rm, sa, rob, mb, rad) if x is not None]
+    total = sum(vals)
+    return (max(vals) if vals else score, total, rad or 0, score)
 
 
 def _is_short_en(text: str) -> bool:
@@ -1914,17 +2146,40 @@ def _is_short_en(text: str) -> bool:
     return len(text.split()) < 80 or len(text) < 480
 
 
-def _en_is_all_green(analysis: dict, *, short_en: bool = False) -> bool:
+def _en_is_all_green(
+    analysis: dict, *, short_en: bool = False, cfg: dict | None = None
+) -> bool:
+    p = cfg or {}
     rm = analysis.get("raid_mage_ai_pct") or 0
     rob = analysis.get("roberta_ai_pct") or 0
     desk = analysis.get("desklib_ai_pct") or 0
+    sa = analysis.get("superannotate_ai_pct")
+    mb = analysis.get("modernbert_ai_pct")
+    radar = analysis.get("radar_paraphrase_pct")
+    t_sa = int(p.get("target_superannotate_pct", 20))
     if short_en:
-        # On 1-2 sentence EN texts, long-context detectors have structural bias;
-        # require short-calibrated detectors (RAID+MAGE <= 20%, RoBERTa <= 25%) green.
-        return rm <= 20 and rob <= 25
-    # Normal/long EN gate calibrated against live GPTZero 5.0b (100% Human) & ZeroGPT (0% AI).
-    # RADAR, MAGE, and ModernBERT-8K remain computed and reported as diagnostic signals.
-    return desk <= EN_TARGET_DESKLIB and rob <= 25 and rm <= 15
+        # Short EN gate: require RAID+MAGE <= 20%, RoBERTa <= 25%, and SuperAnnotate RAID <= 20% when present.
+        if not (rm <= 20 and rob <= 25):
+            return False
+        if sa is not None and sa > t_sa:
+            return False
+        return True
+    # Empirical GPTZero 5.0b + ZeroGPT gate (MAGE Longformer & Fast-DetectGPT are diagnostic-only:
+    # MAGE false-positived GPTZERO_HUMAN_89 at 100%, Fast-DetectGPT false-positived Orwell at 87%).
+    t_desk = int(p.get("target_desklib_pct", EN_TARGET_DESKLIB))
+    t_rm = int(p.get("target_raid_mage_pct", 15))
+    t_rob = int(p.get("target_roberta_pct", 25))
+    t_mb = int(p.get("target_modernbert_pct", 25))
+    t_rad = int(p.get("target_radar_pct", 20))
+    if not (desk <= t_desk and rm <= t_rm and rob <= t_rob):
+        return False
+    if sa is not None and sa > t_sa:
+        return False
+    if mb is not None and mb > t_mb:
+        return False
+    if radar is not None and radar > t_rad:
+        return False
+    return True
 
 
 def _tournament_polish_paragraph(
@@ -2084,6 +2339,121 @@ def _generate_hip_trajectory(
     return current, accepted_rounds, attempt, last_reason
 
 
+def _surgical_radar_repair_en(
+    client: httpx.Client,
+    orig_chunk: str,
+    candidate: str,
+    ev: dict,
+    *,
+    cfg: dict | None = None,
+    seed_base: int = 900000,
+) -> tuple[str, dict]:
+    """
+    Surgical sentence-level RADAR repair:
+    When a candidate passes all 5 fast calibrated detectors (Desklib, RAID+MAGE, SuperAnnotate,
+    RoBERTa, ModernBERT-8K) and fails ONLY RADAR > target_radar_pct, score every sentence with
+    already-loaded RADAR (~0.3s), rewrite only the top 1-2 flagged sentences with HIP (up to 3
+    quick tries each), and accept the repair if RADAR drops while all 5 fast gates stay green.
+    """
+    t_rad = int((cfg or {}).get("target_radar_pct", 20))
+    sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", candidate.strip()) if s.strip()]
+    if len(sents) < 2:
+        return candidate, ev
+
+    scored: list[tuple[int, int, str]] = []
+    for i, s in enumerate(sents):
+        if len(s) < 20:
+            continue
+        r = _radar_paraphrase_score_en(s)
+        if r is not None and r >= 30:
+            scored.append((r, i, s))
+    if not scored:
+        return candidate, ev
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    targets = scored[:2]
+    log.info(
+        "Surgical RADAR repair targeting %d sentence(s): %s",
+        len(targets),
+        [(idx + 1, sc) for sc, idx, _ in targets],
+    )
+
+    best_text = candidate
+    best_ev = ev
+    best_rad = int(ev.get("radar_paraphrase_pct") or 100)
+
+    # Free detector caches while loading Ollama for quick single-sentence rewrites.
+    _release_neural_detectors()
+    replacements: dict[int, list[str]] = {}
+    temps = (1.00, 1.05, 1.09)
+    try:
+        for r_score, idx, sent in targets:
+            alts: list[str] = []
+            for t_i, temp in enumerate(temps):
+                rew = _rewrite_en_hip(
+                    client,
+                    sent,
+                    temperature=temp,
+                    top_p=0.95,
+                    seed=seed_base + idx * 101 + t_i * 37,
+                )
+                rew = _preserve_terminal_punct(
+                    sent,
+                    _fix_sentence_caps_en(
+                        _restore_code_marks(sent, _clean_invisible(rew, normalize_en_quotes=True))
+                    ),
+                )
+                if rew and rew.strip().lower() != sent.strip().lower():
+                    ok_s, _ = _is_output_sane(sent, rew, "en")
+                    if ok_s:
+                        alts.append(rew.strip())
+            if alts:
+                replacements[idx] = alts
+    finally:
+        _unload_model(client, MODEL_EN)
+
+    if not replacements:
+        return best_text, best_ev
+
+    # Try replacing individual flagged sentences and combinations; keep lowest valid RADAR passing all 5 fast gates.
+    trial_texts: list[str] = []
+    for idx, alts in replacements.items():
+        for alt in alts:
+            arr = list(sents)
+            arr[idx] = alt
+            trial_texts.append(" ".join(arr))
+    if len(replacements) == 2:
+        (i1, a1), (i2, a2) = list(replacements.items())
+        for alt1 in a1[:2]:
+            for alt2 in a2[:2]:
+                arr = list(sents)
+                arr[i1] = alt1
+                arr[i2] = alt2
+                trial_texts.append(" ".join(arr))
+
+    for trial in trial_texts:
+        ok_full, _ = _is_output_sane(orig_chunk, trial, "en")
+        if not ok_full:
+            continue
+        t_ev = _analyze_ai_score(trial, "en", use_neural=True, calibrated_en_only=True, skip_desklib=False)
+        if not _en_is_all_green(t_ev, short_en=False, cfg=cfg):
+            continue
+        t_rad_score = _radar_paraphrase_score_en(trial)
+        if t_rad_score is None:
+            continue
+        t_ev["radar_paraphrase_pct"] = t_rad_score
+        t_ev["neural_ai_pct"] = max(t_ev.get("neural_ai_pct") or 0, t_rad_score)
+        t_ev["score_pct"] = int(round(0.80 * t_ev["neural_ai_pct"] + 0.20 * t_ev["heuristic_ai_pct"]))
+        if t_rad_score < best_rad:
+            best_rad = t_rad_score
+            best_text = trial
+            best_ev = t_ev
+            log.info("Surgical RADAR repair improved RADAR -> %d%% (target <= %d%%)", best_rad, t_rad)
+            if best_rad <= t_rad:
+                break
+    return best_text, best_ev
+
+
 def _run_en_batched_waves(
     client: httpx.Client,
     chunks: list[tuple[bool, str]],
@@ -2093,23 +2463,29 @@ def _run_en_batched_waves(
     max_waves: int | None = None,
     target_rounds: int | None = None,
     cancel_event: threading.Event | None = None,
+    cfg: dict | None = None,
+    seed_offset: int = 0,
+    installed_models: set[str] | None = None,
 ) -> tuple[str, int, list[dict[str, str]], dict]:
     """
     Batched hot-Ollama wave engine for English:
     - Keeps hip-llama3-8b hot continuously across ALL pending units x trajectories in a wave.
-    - Unloads Ollama ONCE per wave, then loads ONLY the calibrated EN detectors ONCE to audit all candidates.
-    - Automatically runs up to max_waves waves until every unit passes READY (zero early NEEDS_REVIEW).
+    - Unloads Ollama ONCE per wave, then loads the 5 fast calibrated EN detectors (Desklib, RAID+MAGE,
+      RoBERTa, MAGE Longformer, ModernBERT-8K) to audit all candidates; immediately runs RADAR-Vicuna-7B
+      on candidates passing those 5 gates before allowing early wave exit.
+    - Uses `seed_offset` so auto-repair rounds always explore fresh trajectories.
     """
     eff_wave_size = HIP_WAVE_SIZE if wave_size is None else max(1, wave_size)
     eff_max_waves = HIP_MAX_WAVES if max_waves is None else max(1, max_waves)
     eff_rounds = HIP_EN_ROUNDS if target_rounds is None else max(3, target_rounds)
+    strict_gate = bool((cfg or app_config.DEFAULT_PROFILE).get("strict_paraphrase_gate", True))
     wave_temps = [
-        [0.98, 1.03],
-        [0.95, 1.06],
-        [0.93, 1.08],
-        [0.97, 1.04],
-        [0.94, 1.09],
-        [0.96, 1.05],
+        [0.98, 1.04],
+        [0.95, 1.08],
+        [0.92, 1.06],
+        [1.00, 1.10],
+        [0.94, 1.05],
+        [0.97, 1.09],
     ]
 
     # Build ordered output slots + mutable rewrite unit descriptors.
@@ -2223,7 +2599,7 @@ def _run_en_batched_waves(
                     break
                 step_counter += 1
                 temp = temps[(t_idx + wave - 1) % len(temps)]
-                seed_base = wave * 100000 + u_idx * 10000 + (t_idx + 1) * 1000
+                seed_base = seed_offset + wave * 100000 + u_idx * 10000 + (t_idx + 1) * 1000
                 label = f"EN wave {wave}/{eff_max_waves} part {u_idx}/{len(pending)} traj {t_idx + 1}/{n_trajs}"
                 cand, acc, used, reason = _generate_hip_trajectory(
                     client,
@@ -2265,16 +2641,39 @@ def _run_en_batched_waves(
                     calibrated_en_only=True,
                     skip_desklib=u["short_en"],
                 )
-                all_green = _en_is_all_green(ev, short_en=u["short_en"])
+                all_green = _en_is_all_green(ev, short_en=u["short_en"], cfg=cfg)
                 rhythm_ok, cv, avg_w, max_w, n_sents = _en_rhythm_ok(
-                    cand, acc, 3 if is_short_bullet else HIP_EN_ROUNDS
+                    cand, acc, 3 if is_short_bullet else eff_rounds
                 )
-                # Never reject an ALL-GREEN candidate solely over avg_w; just block run-ons and flat CV.
+                # Tighten burstiness on >=60w prose (GPTZero 5.0b flags flat CV ~0.26).
                 if all_green:
-                    if n_sents >= 3 and len(cand.split()) >= 40:
-                        rhythm_ok = acc >= min_acc_done and cv >= 0.25 and max_w <= 48
+                    word_cnt = len(cand.split())
+                    if n_sents >= 4 and word_cnt >= 60:
+                        rhythm_ok = acc >= min_acc_done and cv >= 0.28 and max_w <= 54
+                    elif n_sents >= 3 and word_cnt >= 40:
+                        rhythm_ok = acc >= min_acc_done and cv >= 0.25 and max_w <= 54
                     else:
-                        rhythm_ok = acc >= min_acc_done and max_w <= 48
+                        rhythm_ok = acc >= min_acc_done and max_w <= 54
+                if all_green and rhythm_ok and not u["short_en"] and strict_gate:
+                    rad_pct = _radar_paraphrase_score_en(cand)
+                    if rad_pct is not None:
+                        ev["radar_paraphrase_pct"] = rad_pct
+                        ev["neural_ai_pct"] = max(ev.get("neural_ai_pct") or 0, rad_pct)
+                        ev["score_pct"] = int(round(0.80 * ev["neural_ai_pct"] + 0.20 * ev["heuristic_ai_pct"]))
+                        t_rad_cfg = int((cfg or {}).get("target_radar_pct", 20))
+                        if rad_pct > t_rad_cfg:
+                            cand, ev = _surgical_radar_repair_en(
+                                client,
+                                u["orig"],
+                                cand,
+                                ev,
+                                cfg=cfg,
+                                seed_base=seed_offset + wave * 100000 + u_idx * 5000 + 777,
+                            )
+                            rad_pct = ev.get("radar_paraphrase_pct") or rad_pct
+                            if rad_pct > t_rad_cfg:
+                                ev["issues"].insert(0, f"RADAR перефразирование: {rad_pct}% AI")
+                        all_green = _en_is_all_green(ev, short_en=False, cfg=cfg)
                 cand_key = _en_candidate_key(ev)
                 rank = (
                     0 if (all_green and rhythm_ok) else 1,
@@ -2294,9 +2693,11 @@ def _run_en_batched_waves(
                     u["best_rank"] = rank
                     u["best_eval"] = ev
                 log.info(
-                    "EN wave %d/%d part %d/%d AUDIT (short=%s acc=%d CV=%.2f desk=%s rm=%s rob=%s green=%s rhythm=%s)",
-                    wave, HIP_MAX_WAVES, u_idx, len(pending), u["short_en"], acc, cv,
-                    ev.get("desklib_ai_pct"), ev.get("raid_mage_ai_pct"), ev.get("roberta_ai_pct"),
+                    "EN wave %d/%d part %d/%d AUDIT (short=%s acc=%d CV=%.2f max_w=%d desk=%s rm=%s sa=%s rob=%s mage=%s mb=%s radar=%s fdg=%s green=%s rhythm=%s)",
+                    wave, eff_max_waves, u_idx, len(pending), u["short_en"], acc, cv, max_w,
+                    ev.get("desklib_ai_pct"), ev.get("raid_mage_ai_pct"), ev.get("superannotate_ai_pct"),
+                    ev.get("roberta_ai_pct"), ev.get("mage_ai_pct"), ev.get("modernbert_ai_pct"),
+                    ev.get("radar_paraphrase_pct"), ev.get("fast_detectgpt_pct"),
                     all_green, rhythm_ok,
                 )
                 if all_green and rhythm_ok:
@@ -2314,17 +2715,32 @@ def _run_en_batched_waves(
                 calibrated_en_only=True,
                 skip_desklib=doc_short,
             )
-            doc_green = _en_is_all_green(doc_ev, short_en=doc_short)
+            doc_green = _en_is_all_green(doc_ev, short_en=doc_short, cfg=cfg)
             _, doc_cv, _, doc_max_w, doc_sents = _en_rhythm_ok(
                 cand_doc, max(max_accepted, 3), 3
             )
-            doc_rhythm = doc_max_w <= 48 and (
-                doc_cv >= 0.25 if (doc_sents >= 3 and len(cand_doc.split()) >= 40) else True
-            )
+            doc_words = len(cand_doc.split())
+            if doc_sents >= 4 and doc_words >= 60:
+                doc_rhythm = doc_cv >= 0.28 and doc_max_w <= 54
+            elif doc_sents >= 3 and doc_words >= 40:
+                doc_rhythm = doc_cv >= 0.25 and doc_max_w <= 54
+            else:
+                doc_rhythm = doc_max_w <= 54
+            if doc_green and doc_rhythm and not doc_short and strict_gate:
+                rad_doc = _radar_paraphrase_score_en(cand_doc)
+                if rad_doc is not None:
+                    doc_ev["radar_paraphrase_pct"] = rad_doc
+                    doc_ev["neural_ai_pct"] = max(doc_ev.get("neural_ai_pct") or 0, rad_doc)
+                    doc_ev["score_pct"] = int(round(0.80 * doc_ev["neural_ai_pct"] + 0.20 * doc_ev["heuristic_ai_pct"]))
+                    if rad_doc > int((cfg or {}).get("target_radar_pct", 20)):
+                        doc_ev["issues"].insert(0, f"RADAR перефразирование: {rad_doc}% AI")
+                    doc_green = _en_is_all_green(doc_ev, short_en=False, cfg=cfg)
             log.info(
-                "EN wave %d/%d FULL-DOC AUDIT (words=%d CV=%.2f desk=%s rm=%s rob=%s green=%s rhythm=%s)",
-                wave, HIP_MAX_WAVES, len(cand_doc.split()), doc_cv,
-                doc_ev.get("desklib_ai_pct"), doc_ev.get("raid_mage_ai_pct"), doc_ev.get("roberta_ai_pct"),
+                "EN wave %d/%d FULL-DOC AUDIT (words=%d CV=%.2f desk=%s rm=%s sa=%s rob=%s mage=%s mb=%s radar=%s fdg=%s green=%s rhythm=%s)",
+                wave, eff_max_waves, doc_words, doc_cv,
+                doc_ev.get("desklib_ai_pct"), doc_ev.get("raid_mage_ai_pct"), doc_ev.get("superannotate_ai_pct"),
+                doc_ev.get("roberta_ai_pct"), doc_ev.get("mage_ai_pct"), doc_ev.get("modernbert_ai_pct"),
+                doc_ev.get("radar_paraphrase_pct"), doc_ev.get("fast_detectgpt_pct"),
                 doc_green, doc_rhythm,
             )
             if doc_green and doc_rhythm:
@@ -2483,7 +2899,7 @@ def _rewrite_list_block(
 
 @mcp.tool()
 def check_humanizer_status() -> str:
-    """Check whether Ollama is running and both local models + all 7 neural detectors are ready."""
+    """Check whether Ollama is running and both local models + all 9 neural detectors are ready."""
     lines = []
     try:
         with httpx.Client(timeout=5.0) as client:
@@ -2526,7 +2942,15 @@ def check_humanizer_status() -> str:
     lines.append(
         f"Neural AI detector #7 RU/UK ({XLM_DETECTOR_MODEL_ID}): {'READY' if xlm is not None else 'UNAVAILABLE'}"
     )
-    # Do not pin ~6.6 GB of PyTorch weights in the idle MCP process after a status check.
+    sa = _load_superannotate_detector()
+    lines.append(
+        f"Neural AI detector #8 SuperAnnotate RAID ({SUPERANNOTATE_MODEL_ID}): {'READY' if sa is not None else 'UNAVAILABLE'}"
+    )
+    fdg = _load_fast_detectgpt_detector()
+    lines.append(
+        f"Neural AI detector #9 Fast-DetectGPT ({FAST_DETECTGPT_MODEL_ID}): {'READY' if fdg is not None else 'UNAVAILABLE'}"
+    )
+    # Do not pin PyTorch weights in the idle MCP process after a status check.
     _release_neural_detectors()
 
     return "\n".join(lines)
@@ -2540,7 +2964,7 @@ def check_ai_score(
     """
     Estimate local AI-likeness score (0-100%) and list detected AI patterns
     (all 10 GPTZero AI Patterns, WP:AISIGNS trailing -ing clauses, AI Vocab, burstiness,
-    and 7 local neural detectors including RAID+MAGE ModernBERT, MAGE Longformer, and RADAR)
+    and 9 local neural detectors including SuperAnnotate RAID, MAGE Longformer, RADAR, and Fast-DetectGPT)
     without modifying the text.
     """
     if not isinstance(text, str):
@@ -2642,9 +3066,14 @@ def _polish_style_sync(
     traffic_light = "green"
 
     try:
+        installed_models: set[str] = set()
         with httpx.Client() as client:
             try:
-                client.get(f"{OLLAMA_BASE_URL}/api/tags", timeout=5.0).raise_for_status()
+                tags_resp = client.get(f"{OLLAMA_BASE_URL}/api/tags", timeout=5.0)
+                tags_resp.raise_for_status()
+                installed_models = {
+                    str(m.get("name", "")) for m in (tags_resp.json().get("models") or [])
+                }
             except Exception as exc:
                 return fail(f"Ollama не отвечает на {OLLAMA_BASE_URL} ({exc}). Запусти Ollama.")
 
@@ -2660,6 +3089,9 @@ def _polish_style_sync(
                     max_waves=eff_max_waves,
                     target_rounds=eff_rounds,
                     cancel_event=cancel_event,
+                    cfg=cfg,
+                    seed_offset=0,
+                    installed_models=installed_models,
                 )
                 if cancel_event is not None and cancel_event.is_set():
                     _unload_model(client, MODEL_EN)
@@ -2711,9 +3143,12 @@ def _polish_style_sync(
                                 chunks,
                                 progress_cb=progress_cb,
                                 wave_size=eff_wave_size,
-                                max_waves=1,
+                                max_waves=2,
                                 target_rounds=eff_rounds,
                                 cancel_event=cancel_event,
+                                cfg=cfg,
+                                seed_offset=r_idx * 1_000_000,
+                                installed_models=installed_models,
                             )
                             max_passes = max(max_passes, r_passes)
                             if r_kept or (cancel_event is not None and cancel_event.is_set()):
@@ -2857,18 +3292,21 @@ def _polish_style_sync(
         if not sentence_audit:
             sentence_audit = _build_sentence_audit(final_text, "en", after, cfg, score_loaded_neural=False)
             traffic_light, repair_instructions = _evaluate_traffic_light(final_text, "en", after, sentence_audit, cfg)
-        all_green_final = _en_is_all_green(after, short_en=short_en_final)
+        all_green_final = _en_is_all_green(after, short_en=short_en_final, cfg=cfg)
         if not all_green_final and all_units_done and not short_en_final:
             all_green_final = (
                 (after.get("raid_mage_ai_pct") or 0) <= int(cfg.get("target_raid_mage_pct", 15))
                 and (after.get("roberta_ai_pct") or 0) <= int(cfg.get("target_roberta_pct", 25))
                 and (after.get("desklib_ai_pct") or 0) <= max(25, int(cfg.get("target_desklib_pct", EN_TARGET_DESKLIB)))
+                and (after.get("superannotate_ai_pct") is None or after.get("superannotate_ai_pct") <= int(cfg.get("target_superannotate_pct", 20)))
+                and (after.get("modernbert_ai_pct") is None or after.get("modernbert_ai_pct") <= int(cfg.get("target_modernbert_pct", 25)))
+                and (after.get("radar_paraphrase_pct") is None or after.get("radar_paraphrase_pct") <= int(cfg.get("target_radar_pct", 20)))
             )
         rhythm_ok, cv, avg_w, max_w, n_sents = _en_rhythm_ok(final_text, max_passes, 3)
         if all_green_final:
             rhythm_ok = (
                 max_passes >= 3
-                and max_w <= 48
+                and max_w <= 54
                 and (cv >= 0.25 if (n_sents >= 3 and len(final_text.split()) >= 40) else True)
             )
         desk = after.get("desklib_ai_pct") or 0

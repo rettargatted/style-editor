@@ -1,8 +1,10 @@
 <p align="center"><a href="#встановлення"><img src="../../assets/cover-uk.png" alt="style-editor: пишіть із ШІ, звучіть як людина. Картка локальної вичитки чернетки: штампи прибрано, числа (14%, 2 години) збережено." width="100%"></a></p>
 
-<h1 align="center">style-editor</h1>
+<h1 align="center">Verba <small>(style-editor)</small></h1>
 
-<p align="center"><b>100% локальний AI-хьюманайзер (EN / RU / UK): користуйтеся окремо через локальний веб-чат або термінал, або підключіть до БУДЬ-ЯКОГО ШІ (MCP), щоб він автоматично віддавав готовий живий текст.</b></p>
+<p align="center"><img src="../../assets/verba-logo.svg" alt="Логотип Verba" width="64" height="64"></p>
+
+<p align="center"><b>100% локальний AI-хаб і 9-детекторний хьюманайзер (EN / RU / UK): інтерфейс у стилі Telegram macOS з авто-темою системи, uncensored локальним чатом (<code>dolphin3:8b</code>), автооновленням із GitHub і підключенням до БУДЬ-ЯКОГО ШІ через MCP.</b></p>
 
 <p align="center" id="languages">
 <a href="../../README.md">English</a> · <b>Українська</b> · <a href="../../README.ru.md">Русский</a>
@@ -25,7 +27,7 @@
 <a href="https://github.com/rettargatted/style-editor/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/rettargatted/style-editor/test.yml?branch=main&style=flat-square&label=tests" alt="Статус тестів CI"></a>
 <a href="#сумісність-і-залізо"><img src="https://img.shields.io/badge/platforms-macOS_%C2%B7_Windows_%C2%B7_Linux-1c211f?style=flat-square" alt="Платформи: macOS, Windows, Linux"></a>
 <a href="#як-це-працює"><img src="https://img.shields.io/badge/languages-EN_%C2%B7_RU_%C2%B7_UK-1f7a5c?style=flat-square" alt="Мови: EN, RU, UK"></a>
-<a href="#сім-офлайн-детекторів"><img src="https://img.shields.io/badge/offline_detectors-7-1c211f?style=flat-square" alt="7 офлайн-нейродетекторів"></a>
+<a href="#девять-офлайн-детекторів"><img src="https://img.shields.io/badge/offline_detectors-9-1c211f?style=flat-square" alt="9 офлайн-нейродетекторів"></a>
 <a href="../../LICENSE"><img src="https://img.shields.io/badge/licence-MIT-1c211f?style=flat-square" alt="Ліцензія MIT"></a>
 </p>
 
@@ -35,7 +37,7 @@
 
 ## Два способи роботи
 
-1. **Локальна студія (без AI-асистента)** — повноцінний веб-чат (`ui.py`, `http://127.0.0.1:7860`) із вбудованим **інспектором 7 детекторів зі світлофором** (`MAGE` + `RADAR`, підсвітка зелених/жовтих/червоних речень), **живою консоллю діагностики**, прогресом/скасуванням і **налаштуваннями з синхронізацією Чат ↔ AI (MCP)** (`~/.style-editor/config.json`).
+1. **Локальна студія Verba (`ui.py`, `http://127.0.0.1:7860`)** — веб-додаток у стилі **Telegram macOS / Dictator** з автоматичною світлою/темною темою ПК, розділеними чатами **`✦ Хьюманайзер`** і **`◈ Чат AI`** (`dolphin3:8b`), **9-детекторним шлюзом зі світлофором** (`SuperAnnotate RAID`, `MAGE`, `RADAR`, `Fast-DetectGPT`), **автооновленням із GitHub** (`updater.py`) та синхронізацією налаштувань **Чат ↔ AI (MCP)** (`~/.style-editor/config.json` і `chats.json`).
    ```bash
    # macOS / Linux
    .venv/bin/python ui.py --open
@@ -83,18 +85,20 @@
 1. **Англійська (`en`):** `hip-llama3-8b:latest` (`int8`, ~9.0 ГБ) — **хвильовий пакетний рушій Hot-Ollama:** тримає `Llama-3-8B` гарячою для всіх абзаців і пунктів списку (до **6 хвиль × 2 = 12** траєкторій, динамічний `num_ctx`, 5 раундів у першій хвилі), вивантажує раз за хвилю та перевіряє (`Desklib` від 80 слів, пропускаючи завантаження `Desklib` на фрагментах `< 80` слів, плюс 3 раунди для коротких пунктів списку і перевірка всього документа) до `READY`.
 2. **Українська й російська (`uk` / `ru`):** [`hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M`](https://huggingface.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF) (~8.5 ГБ) — до **5 хвиль × 4 = 20** проходів (`temp 0.55–0.78`, динамічний `num_ctx`) і турнір абзаців із `XLM-RoBERTa`.
 
-<a id="сім-офлайн-детекторів"></a>
-### Сім офлайн-нейродетекторів
+<a id="девять-офлайн-детекторів"></a>
+### Дев’ять офлайн-нейродетекторів
 
 Завантажуються один раз у `~/.cache/huggingface/hub` і працюють повністю без мережі (`HF_HUB_OFFLINE=1`):
 
 1. `GeorgeDrayson/modernbert-ai-detection-raid-mage`
 2. `yaful/MAGE`
 3. `fakespot-ai/roberta-base-ai-text-detection-v1`
-4. `desklib/ai-text-detector-v1.01` *(швидка перевірка всередині EN-циклу)*
+4. `desklib/ai-text-detector-v1.01`
 5. `rasbt/ai-text-detector-modernbert` *(контекст 8K)*
-6. `TrustSafeAI/RADAR-Vicuna-7B`
+6. `TrustSafeAI/RADAR-Vicuna-7B` *(перефразування)*
 7. `yaya36095/xlm-roberta-text-detector` *(багатомовний RU/UK)*
+8. `SuperAnnotate/ai-detector` *(RoBERTa-large, 44k RAID + 14 LLM)*
+9. `openai-community/gpt2-medium` *(zero-shot **Fast-DetectGPT**, ICLR 2024)*
 
 ### Інструменти MCP
 

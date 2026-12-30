@@ -20,6 +20,7 @@ if str(ROOT) not in sys.path:
 import config as app_config  # noqa: E402
 import server  # noqa: E402
 import ui  # noqa: E402
+import updater  # noqa: E402
 
 
 class TestDualProfileConfig(unittest.TestCase):
@@ -76,12 +77,13 @@ class TestDualProfileConfig(unittest.TestCase):
 
 
 class TestTrafficLightAndJobControls(unittest.TestCase):
-    def test_evaluate_traffic_light_catches_mage_and_radar_yellow(self) -> None:
+    def test_evaluate_traffic_light_catches_radar_and_superannotate_yellow(self) -> None:
         text = " ".join(["Word"] * 100) + "."
         ev = {
             "score_pct": 87,
             "desklib_ai_pct": 4,
             "raid_mage_ai_pct": 1,
+            "superannotate_ai_pct": 48,
             "roberta_ai_pct": 0,
             "modernbert_ai_pct": 0,
             "mage_ai_pct": 100,
@@ -91,14 +93,14 @@ class TestTrafficLightAndJobControls(unittest.TestCase):
             {
                 "index": 1,
                 "sentence": "A manager matches invoices on Tuesday morning.",
-                "ai_pct": 100,
+                "ai_pct": 80,
                 "grade": "red",
-                "reasons": ["MAGE: 100%"],
+                "reasons": ["RADAR: 41%"],
             }
         ]
         light, repair = server._evaluate_traffic_light(text, "en", ev, sents, app_config.DEFAULT_PROFILE)
         self.assertEqual(light, "yellow")
-        self.assertTrue(any("MAGE Longformer" in r for r in repair))
+        self.assertTrue(any("SuperAnnotate" in r for r in repair))
         self.assertTrue(any("RADAR" in r for r in repair))
         self.assertTrue(any("#1" in r for r in repair))
 
@@ -191,6 +193,137 @@ class TestStudioWorkbenchAPI(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertFalse(body["cancelled"])
 
+    def test_chat_hub_config_and_chats_crud(self) -> None:
+        saved = app_config.save_config(
+            {
+                "chat_hub": {
+                    "default_model": "dolphin3:8b",
+                    "temperature": 9.9,
+                    "top_k": 500,
+                    "num_ctx": 512,
+                }
+            },
+            path=Path(self._td.name) / "config.json",
+        )
+        hub = saved["chat_hub"]
+        self.assertEqual(hub["default_model"], "dolphin3:8b")
+        self.assertEqual(hub["temperature"], 2.0)
+        self.assertEqual(hub["top_k"], 200)
+        self.assertEqual(hub["num_ctx"], 1024)
+
+        chats_file = Path(self._td.name) / "chats.json"
+        old_chats = os.environ.get("STYLE_EDITOR_CHATS_PATH")
+        os.environ["STYLE_EDITOR_CHATS_PATH"] = str(chats_file)
+        try:
+            chat_obj = {
+                "id": "c_test_1",
+                "mode": "chat",
+                "title": "Test Local Chat",
+                "messages": [{"role": "user", "content": "Hello"}],
+                "settings": {"model": "dolphin3:8b"},
+            }
+            code, res = self._req("POST", "/api/chats/save", chat_obj)
+            self.assertEqual(code, 200)
+            self.assertEqual(res["chat"]["id"], "c_test_1")
+
+            code, listed = self._req("GET", "/api/chats")
+            self.assertEqual(code, 200)
+            self.assertEqual(len(listed["chats"]), 1)
+
+            code, deleted = self._req("POST", "/api/chats/delete", {"id": "c_test_1"})
+            self.assertEqual(code, 200)
+            self.assertEqual(deleted["deleted"]["title"], "Test Local Chat")
+
+            code, listed2 = self._req("GET", "/api/chats")
+            self.assertEqual(len(listed2["chats"]), 0)
+
+            code, restored = self._req("POST", "/api/chats/restore", deleted["deleted"])
+            self.assertEqual(code, 200)
+            self.assertEqual(restored["chat"]["id"], "c_test_1")
+        finally:
+            if old_chats is None:
+                os.environ.pop("STYLE_EDITOR_CHATS_PATH", None)
+            else:
+                os.environ["STYLE_EDITOR_CHATS_PATH"] = old_chats
+
+    def test_models_endpoint_and_chat_stream_sse(self) -> None:
+        fake_tags = {
+            "models": [
+                {
+                    "name": "hip-llama3-8b:latest",
+                    "size": 9 * 1024 ** 3,
+                    "details": {"family": "llama", "parameter_size": "8B", "quantization_level": "Q8_0"},
+                },
+                {
+                    "name": "dolphin3:8b",
+                    "size": 5 * 1024 ** 3,
+                    "details": {"family": "llama", "parameter_size": "8B", "quantization_level": "Q4_K_M"},
+                },
+            ]
+        }
+        fake_resp = mock.MagicMock()
+        fake_resp.__enter__.return_value = fake_resp
+        fake_resp.__exit__.return_value = False
+        fake_resp.read.return_value = json.dumps(fake_tags).encode("utf-8")
+        real_urlopen = urllib.request.urlopen
+        with mock.patch.object(ui.urllib.request, "urlopen", side_effect=lambda req, timeout=3.0: fake_resp if "11434" in str(getattr(req, "full_url", req)) else real_urlopen(req, timeout=timeout)):
+            code, mdata = self._req("GET", "/api/models")
+        self.assertEqual(code, 200)
+        self.assertEqual(mdata["models"][0]["name"], "dolphin3:8b")
+        self.assertTrue(mdata["models"][0]["is_uncensored_hint"])
+
+        stream_lines = [
+            json.dumps({"message": {"content": "Hi "}}),
+            json.dumps({"message": {"content": "there!"}}),
+            json.dumps({"done": True, "eval_count": 10, "eval_duration": 500_000_000, "prompt_eval_count": 5}),
+        ]
+        fake_stream_resp = mock.MagicMock()
+        fake_stream_resp.__enter__.return_value = fake_stream_resp
+        fake_stream_resp.__exit__.return_value = False
+        fake_stream_resp.raise_for_status.return_value = None
+        fake_stream_resp.iter_lines.return_value = iter(stream_lines)
+
+        fake_client = mock.MagicMock()
+        fake_client.__enter__.return_value = fake_client
+        fake_client.__exit__.return_value = False
+        fake_client.stream.return_value = fake_stream_resp
+
+        data = json.dumps({"model": "dolphin3:8b", "messages": [{"role": "user", "content": "Say hi"}]}).encode("utf-8")
+        req = urllib.request.Request(
+            self.base + "/api/chat-stream",
+            data=data,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with (
+            mock.patch.object(ui.httpx, "Client", return_value=fake_client),
+            mock.patch.object(server, "_release_neural_detectors") as m_rel,
+        ):
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                raw = resp.read().decode("utf-8")
+        m_rel.assert_called_once()
+        self.assertIn("event: token", raw)
+        self.assertIn("there!", raw)
+        self.assertIn("event: done", raw)
+        self.assertIn('"tok_per_sec": 20.0', raw)
+
+    def test_en_is_all_green_blocks_superannotate_modernbert_and_radar(self) -> None:
+        base = {
+            "desklib_ai_pct": 4,
+            "raid_mage_ai_pct": 1,
+            "superannotate_ai_pct": 5,
+            "roberta_ai_pct": 0,
+            "mage_ai_pct": 100,
+            "modernbert_ai_pct": 5,
+            "radar_paraphrase_pct": 15,
+            "fast_detectgpt_pct": 87,
+        }
+        # MAGE Longformer and Fast-DetectGPT are diagnostic-only (do NOT block green/READY)
+        self.assertTrue(server._en_is_all_green(base, short_en=False, cfg=app_config.DEFAULT_PROFILE))
+        self.assertFalse(server._en_is_all_green({**base, "modernbert_ai_pct": 50}, short_en=False, cfg=app_config.DEFAULT_PROFILE))
+        self.assertFalse(server._en_is_all_green({**base, "radar_paraphrase_pct": 41}, short_en=False, cfg=app_config.DEFAULT_PROFILE))
+        self.assertFalse(server._en_is_all_green({**base, "superannotate_ai_pct": 60}, short_en=False, cfg=app_config.DEFAULT_PROFILE))
+
     def test_polish_stream_emits_live_console_logs(self) -> None:
         def fake_polish(text, language="auto", mode="max", progress_cb=None, **kwargs):
             server.log.info("SSE live log probe")
@@ -227,6 +360,74 @@ class TestStudioWorkbenchAPI(unittest.TestCase):
         self.assertIn("event: log", raw)
         self.assertIn("SSE live log probe", raw)
         self.assertIn("event: result", raw)
+
+
+class TestGitHubAutoUpdater(unittest.TestCase):
+    def test_check_for_updates_offline_is_graceful(self) -> None:
+        with mock.patch.object(updater, "_http_get_json", side_effect=OSError("network down")):
+            info = updater.check_for_updates()
+        self.assertFalse(info["ok"])
+        self.assertTrue(info["offline"])
+        self.assertFalse(info["update_available"])
+
+    def test_check_for_updates_detects_new_commit_and_protects_dirty_repo(self) -> None:
+        fake_commit = {
+            "sha": "deadbeef1234567890",
+            "commit": {"message": "Release v2.2.0\n\nDetails", "committer": {"date": "2026-12-30T12:00:00Z"}},
+        }
+        with (
+            mock.patch.object(updater, "_http_get_json", return_value=fake_commit),
+            mock.patch.object(updater, "_http_get_text", return_value="2.2.0"),
+            mock.patch.object(updater, "get_local_version", return_value="2.1.0"),
+            mock.patch.object(updater, "get_local_sha", return_value="1111111111111111"),
+            mock.patch.object(updater, "is_git_repo", return_value=True),
+            mock.patch.object(updater, "is_git_dirty", return_value=True),
+        ):
+            info = updater.check_for_updates()
+            self.assertTrue(info["ok"])
+            self.assertTrue(info["update_available"])
+            self.assertTrue(info["is_dirty"])
+            self.assertFalse(info["can_auto_update"])
+
+            res = updater.apply_update()
+            self.assertFalse(res["ok"])
+            self.assertEqual(res["reason"], "dirty_worktree")
+
+    def test_safe_extract_zip_skips_venv_and_blocks_traversal(self) -> None:
+        import io as _io
+        import zipfile as _zip
+
+        buf = _io.BytesIO()
+        with _zip.ZipFile(buf, "w") as zf:
+            zf.writestr("style-editor-main/VERSION", "2.9.0\n")
+            zf.writestr("style-editor-main/.venv/bad.txt", "skip me")
+            zf.writestr("style-editor-main/../../escape.txt", "evil")
+        with tempfile.TemporaryDirectory() as td:
+            dest = Path(td)
+            count = updater._safe_extract_zip(buf.getvalue(), dest)
+            self.assertEqual(count, 1)
+            self.assertTrue((dest / "VERSION").is_file())
+            self.assertFalse((dest / ".venv" / "bad.txt").exists())
+
+    def test_api_update_check_endpoint(self) -> None:
+        httpd = ui.create_server("127.0.0.1", 0)
+        port = httpd.server_address[1]
+        t = threading.Thread(target=httpd.serve_forever, daemon=True)
+        t.start()
+        try:
+            with mock.patch.object(
+                updater,
+                "check_for_updates",
+                return_value={"ok": True, "current_version": "2.1.0", "update_available": False},
+            ):
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/update/check", timeout=5) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(data["ok"])
+            self.assertEqual(data["current_version"], "2.1.0")
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+            t.join(timeout=2)
 
 
 if __name__ == "__main__":

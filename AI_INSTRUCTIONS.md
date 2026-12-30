@@ -23,7 +23,7 @@ Whenever I ask you to write, rewrite, edit, or prepare finished prose (an essay,
 
 2. Automatic `polish_style` pass + **autonomous self-fix loop**:
    - Call `polish_style(text, language="auto")` immediately without asking for confirmation.
-   - Any text length is processed locally via a **Batched Hot-Ollama Wave Engine** (unified multi-block chunking, 6 EN waves × 2 trajectories = 12, or 20 RU/UK passes) followed by the **built-in 7-detector GPTZero-twin gate** (`Desklib`, `RAID+MAGE`, `RoBERTa`, `ModernBERT-8K`, `MAGE Longformer`, `RADAR-Vicuna-7B`, `XLM-RoBERTa`) and automatic yellow/red repair waves.
+   - Any text length is processed locally via a **Batched Hot-Ollama Wave Engine** (preserving paragraph & Markdown bullet-list boundaries, 6 EN waves × 2 trajectories = 12, or 20 RU/UK passes) followed by the **built-in 9-detector ZeroGPT/GPTZero-twin gate** (`Desklib`, `RAID+MAGE`, **`SuperAnnotate/ai-detector`**, `RoBERTa`, `ModernBERT-8K`, **`RADAR-Vicuna-7B <= 20%`**, `XLM-RoBERTa`, plus diagnostic `MAGE Longformer` & `Fast-DetectGPT`) and surgical sentence-RADAR repair waves.
    - **If `traffic_light != "green"` or `status != "READY"`** (and `detector_notes` has no `ОШИБКА:` line), do **NOT** return the yellow/red draft to the user! Read `sentence_audit` and `repair_instructions`, rewrite ONLY the flagged weak spots naturally (preserving every number/fact), and call `polish_style` again until `traffic_light == "green"` and `status == "READY"` (max 2 assistant repair turns to avoid infinite loops).
    - Settings (synced or separate for Chat UI vs MCP AI) live in `~/.style-editor/config.json` and can be tuned visually via `ui.py`.
 
@@ -46,7 +46,7 @@ Whenever I ask you to write, rewrite, edit, or prepare finished prose (an essay,
    - Избегай AI-штампов: списков ровно из 3 элементов («A, B и C»), конструкций «не просто…, а…», пафосных метафор, фантомных экспертов («исследования показывают»), рекламных штампов (`seamless`, `cutting-edge`, `game-changer`), слов-маркеров (`delve`, `leverage`, `foster`, `underscore`, `pivotal`, `tapestry`) и оценочных причастных хвостов.
 
 2. Автоматический вызов `polish_style(text, language="auto")` + **самоисправление жёлтых**:
-   - Вызывай инструмент сразу, без вопросов. Сервер проверяет текст всеми **7 встроенными оффлайн-детекторами** (включая `MAGE Longformer` и `RADAR-Vicuna-7B` — локальный аналог GPTZero 5.0b) и сам дочинивает жёлтые/красные места.
+   - Вызывай инструмент сразу, без вопросов. Сервер проверяет текст **9 встроенными оффлайн-детекторами** (включая **`SuperAnnotate/ai-detector`**, **`RADAR-Vicuna-7B <= 20%`**, `Desklib`, `RAID+MAGE`, `ModernBERT-8K`, `RoBERTa`, `XLM-RoBERTa`, плюс диагностические `MAGE Longformer` и `Fast-DetectGPT`) и сам делает хирургический ремонт помеченных предложений.
    - **Если `traffic_light != "green"` или `status != "READY"`** (и в `detector_notes` нет `ОШИБКА:`), **НЕ отдавай** жёлтый/красный текст человеку! Прочитай `sentence_audit` и `repair_instructions`, аккуратно перепиши помеченные предложения без потери фактов/цифр и снова вызови `polish_style`, пока не получишь `green` / `READY` (до 2 итераций ремонта от ассистента).
    - Настройки (общие или раздельные для чата и MCP) хранятся в `~/.style-editor/config.json` и редактируются в `ui.py`.
 
@@ -66,4 +66,4 @@ For **ChatGPT, Claude.ai, Gemini Web, Grok, DeepSeek, or Perplexity**:
    ```text
    Write direct, natural prose without AI clichés: no lists of three, no "not just X, but Y", no filler transitions ("furthermore", "moreover"), no buzzwords ("delve", "leverage", "seamless", "pivotal", "tapestry"), no trailing "-ing" commentary, no emojis, and no invented first-person opinions. Keep every concrete fact, number, date, URL, and code block exact.
    ```
-2. Then paste the draft into your local `style-editor` Web Chat UI (`http://127.0.0.1:7860`, launched via `.venv/bin/python ui.py`) to run local CMU HIP / RAIW-12B rewriting and the 7 offline detectors.
+2. Then paste the draft into your local **Verba (`style-editor`)** Web Hub (`http://127.0.0.1:7860`, launched via `.venv/bin/python ui.py`) to run local CMU HIP / RAIW-12B rewriting, uncensored local chat (`verba-uncensored:latest`), and the 9 offline detectors.

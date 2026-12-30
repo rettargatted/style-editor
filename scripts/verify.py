@@ -37,12 +37,12 @@ async def run_checks(full: bool) -> None:
             assert "ctx" not in schema.get("properties", {}), "Internal ctx leaked into MCP schema!"
             print("polish_style schema OK:", json.dumps(schema, ensure_ascii=False), flush=True)
 
-    print("\n=== 2. STATUS (OLLAMA + MODELS + 7 DETECTORS) ===", flush=True)
+    print("\n=== 2. STATUS (OLLAMA + MODELS + 9 DETECTORS) ===", flush=True)
     status = server.check_humanizer_status()
     print(status, flush=True)
     assert "Ollama: OK" in status, "Ollama is not running on 127.0.0.1:11434"
     assert "INSTALLED" in status and "MISSING" not in status, "One or more Ollama models are MISSING"
-    assert status.count("READY") == 7, f"Expected 7 READY detectors, got {status.count('READY')}"
+    assert status.count("READY") == 9, f"Expected 9 READY detectors, got {status.count('READY')}"
 
     print("\n=== 3. EMPTY INPUT ===", flush=True)
     empty = await server.polish_style("")

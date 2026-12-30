@@ -5,7 +5,8 @@
 ## In short
 
 - **100% local inference:** rewriting runs against your local Ollama instance (`127.0.0.1:11434`), and detection runs locally with `HF_HUB_OFFLINE=1`.
-- **Loopback-only Web Chat UI:** `ui.py` binds strictly to `127.0.0.1:7860` by default, accepts one active job at a time (`409` on concurrent calls to prevent RAM thrashing), enforces a 100,000-character limit, and does **not** persist chat history to disk.
+- **Loopback-only Web Hub (`ui.py`):** binds strictly to `127.0.0.1:7860` by default, accepts one active job at a time (`409` on concurrent calls to prevent RAM thrashing), enforces a 100,000-character limit, and persists local chat history **only** on your own machine (`~/.style-editor/chats.json`).
+- **Optional GitHub update checker (`updater.py`):** when `ui.py` starts (and `auto_update` is enabled), it checks `api.github.com/repos/rettargatted/style-editor/commits/main` and `raw.githubusercontent.com` for newer versions without sending any text or user data. It refuses to overwrite dirty git worktrees or `.venv`. Disable anytime in **Settings → Обновления GitHub**.
 - **No accounts, keys, or telemetry:** nothing is sent to third-party humanizers, AI detectors, analytics services, or author servers.
 - **No silent edits to your AI client:** the installer prints copy-paste commands and does not touch `~/.claude/`, `~/.cursor/`, `~/.codex/`, `~/.gemini/`, or client configs without your explicit consent.
 
@@ -23,14 +24,15 @@
 | Where | What |
 |---|---|
 | `<repo>/.venv/` | Isolated Python virtual environment created during installation |
-| `~/.cache/huggingface/hub/` | 7 neural detector model weights (~7.2 GB total, downloaded once at setup) |
-| Ollama's local model store | `hip-llama3-8b:latest` (~9.0 GB `int8` or ~5.5 GB `int4`) and optional `raiw-text-rewriter-12b` (~8.5 GB) |
+| `~/.cache/huggingface/hub/` | 9 neural detector model weights (~10 GB total, downloaded once at setup) |
+| Ollama's local model store | `hip-llama3-8b:latest` (~9.0 GB `int8` or ~5.5 GB `int4`), optional `raiw-text-rewriter-12b` (~8.5 GB), and optional `dolphin3:8b` (~4.9 GB) |
 | `-o <file>` (optional, `cli.py` only) | Writes polished text only to the explicit path you pass |
-| `~/.style-editor/config.json` | Optional dual-profile settings (`sync_profiles`, thresholds, theme, UI language) — never stores drafts or history |
+| `~/.style-editor/config.json` | Dual-profile settings (`sync_profiles`, `auto_update`, thresholds, `chat_hub` defaults, theme, UI language) |
+| `~/.style-editor/chats.json` | Local Humanizer & AI Chat history created in `ui.py` (never sent externally) |
 | Temporary build directory (auto-deleted) | Intermediate safetensors shards during `scripts/build_hip_llama3_8b.py` — removed as soon as Ollama import finishes |
 | `stderr` log lines | Diagnostic progress and guard rejection reasons (never sent externally) |
 
-Neither `server.py` nor `ui.py` writes your drafts to disk, history files, or databases.
+`server.py` never writes drafts to disk. `ui.py` stores chat threads locally in `~/.style-editor/chats.json` so you can switch between Humanizer and Local AI Chat sessions across restarts.
 
 ## Downloads (setup only)
 
@@ -38,9 +40,10 @@ Network access is used **only** during one-time installation:
 - Python packages from PyPI (`requirements.txt`).
 - `NousResearch/Meta-Llama-3-8B` + `YixuanEvenXu/Llama-3-8B-HIP-adapter` from Hugging Face (merged locally, then deleted).
 - `hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M` via Ollama (optional, RU/UK).
-- 7 detector models listed in [scripts/download_detectors.py](scripts/download_detectors.py).
+- 9 detector models listed in [scripts/download_detectors.py](scripts/download_detectors.py).
+- Optional uncensored local chat model `dolphin3:8b` via Ollama (`--with-chat` / `-WithChat`).
 
-At runtime with `HF_HUB_OFFLINE=1`, zero external network requests are made.
+At runtime, text processing and AI detection (`HF_HUB_OFFLINE=1`) make **zero** external network requests. The only optional outbound request in `ui.py` is checking GitHub for new Verba releases (zero user text sent; can be turned off in Settings).
 
 ## Runs
 

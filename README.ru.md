@@ -1,8 +1,10 @@
 <p align="center"><a href="#установка"><img src="assets/cover-ru.png" alt="style-editor: пишите с ИИ, звучите как человек. Карточка локальной вычитки черновика: штампы убраны, числа (14%, 2 часа) сохранены." width="100%"></a></p>
 
-<h1 align="center">style-editor</h1>
+<h1 align="center">Verba <small>(style-editor)</small></h1>
 
-<p align="center"><b>100% локальный AI-хьюманайзер (EN / RU / UK): пользуйтесь отдельно через локальный веб-чат или терминал, либо подключите к ЛЮБОЙ AI (MCP), чтобы она автоматически отдавала готовый живой текст.</b></p>
+<p align="center"><img src="assets/verba-logo.svg" alt="Логотип Verba" width="64" height="64"></p>
+
+<p align="center"><b>100% локальный AI-хаб и 9-детекторный хьюманайзер (EN / RU / UK): интерфейс в стиле Telegram macOS с авто-темой системы, uncensored локальным чатом (<code>dolphin3:8b</code>), автообновлением с GitHub и подключением к ЛЮБОЙ AI через MCP.</b></p>
 
 <p align="center" id="languages">
 <a href="README.md">English</a> · <a href="docs/i18n/uk.md">Українська</a> · <b>Русский</b>
@@ -25,7 +27,7 @@
 <a href="https://github.com/rettargatted/style-editor/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/rettargatted/style-editor/test.yml?branch=main&style=flat-square&label=tests" alt="Статус тестов CI"></a>
 <a href="#совместимость-и-железо"><img src="https://img.shields.io/badge/platforms-macOS_%C2%B7_Windows_%C2%B7_Linux-1c211f?style=flat-square" alt="Платформы: macOS, Windows, Linux"></a>
 <a href="#как-это-работает"><img src="https://img.shields.io/badge/languages-EN_%C2%B7_RU_%C2%B7_UK-1f7a5c?style=flat-square" alt="Языки: EN, RU, UK"></a>
-<a href="#семь-оффлайн-детекторов"><img src="https://img.shields.io/badge/offline_detectors-7-1c211f?style=flat-square" alt="7 оффлайн-нейродетекторов"></a>
+<a href="#девять-оффлайн-детекторов"><img src="https://img.shields.io/badge/offline_detectors-9-1c211f?style=flat-square" alt="9 оффлайн-нейродетекторов"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-1c211f?style=flat-square" alt="Лицензия MIT"></a>
 </p>
 
@@ -35,10 +37,11 @@
 
 ## Два способа работы
 
-1. **Локальная студия (без AI-ассистента)** — полноценный веб-чат (`ui.py`, `http://127.0.0.1:7860`):
-   - Встроенный **инспектор 7 детекторов со светофором** (включая `MAGE Longformer` и `RADAR-Vicuna-7B` — локальный аналог GPTZero 5.0b: зелёные/жёлтые/красные предложения, клик по любой фразе показывает причину и пороги без сторонних сайтов).
-   - **Живая консоль диагностики** (`INFO` / `WARN` / `ERROR`, копирование/очистка) + прогресс-бар и кнопка **Отмена**.
-   - **Подробные настройки** с тумблером **Синхронизация Чат ↔ AI (MCP)** (можно держать общие настройки или раздельные профили для локального чата и подключённой AI; сохраняются в `~/.style-editor/config.json`), тема Системная / Тёмная / Светлая и язык RU / EN / UK.
+1. **Локальная студия Verba (`ui.py`, `http://127.0.0.1:7860`)** — веб-приложение в стиле **Telegram macOS / Dictator** с автоматической светлой/тёмной темой ПК:
+   - **Два режима:** `✦ Хьюманайзер` + `◈ Локальный Чат AI` (`dolphin3:8b` без цензуры, потоковый вывод, пульт параметров модели и кнопка **«✦ Прогнать через Хьюманайзер»** на любом ответе).
+   - **Встроенный 9-детекторный шлюз со светофором** (включая **`SuperAnnotate/ai-detector`**, **`MAGE Longformer`**, **`RADAR-Vicuna-7B`** и **`Fast-DetectGPT`** — локальная проверка уровня ZeroGPT/GPTZero с кликабельной подсветкой каждого предложения).
+   - **Автообновление с GitHub (`updater.py`)** — при запуске проверяет `rettargatted/style-editor` и безопасно скачивает свежую версию (не затирая локальные правки разработчика и `.venv`).
+   - **Живая консоль диагностики**, кнопка **Отмена**, персистентная история чатов (`~/.style-editor/chats.json`) и тумблер **Синхронизация Чат ↔ AI (MCP)** (`~/.style-editor/config.json`).
    ```bash
    # macOS / Linux
    .venv/bin/python ui.py --open
@@ -87,18 +90,20 @@
 1. **Английский (`en`):** `hip-llama3-8b:latest` (`int8`, ~9.0 ГБ) — собирается локально из открытого [`NousResearch/Meta-Llama-3-8B`](https://huggingface.co/NousResearch/Meta-Llama-3-8B) + официального адаптера CMU HIP [`YixuanEvenXu/Llama-3-8B-HIP-adapter`](https://huggingface.co/YixuanEvenXu/Llama-3-8B-HIP-adapter) (*«Base Models Look Human To AI Detectors»*, [`arXiv:2605.19516`](https://arxiv.org/abs/2605.19516)). **Волновой пакетный движок (Batched Hot-Ollama):** держит `Llama-3-8B` горячей в памяти сразу для всех абзацев и пунктов списка (до **6 волн × 2 траектории = 12**, динамический `num_ctx`, ровно 5 раундов в первой волне), выгружает один раз за волну и проверяет калиброванными детекторами (`Desklib` от 80 слов, `RAID+MAGE` + `RoBERTa` для любой длины — без лишней загрузки `Desklib` на фрагментах `< 80` слов, плюс 3 раунда для коротких пунктов списка и проверка всего документа) до статуса `READY`.
 2. **Русский и украинский (`ru` / `uk`):** [`hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M`](https://huggingface.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF) (~8.5 ГБ) — до **5 волн × 4 = 20** проходов (`temp 0.55–0.78`, динамический `num_ctx`) и турнир абзацев под контролем `XLM-RoBERTa` до статуса `READY`.
 
-<a id="семь-оффлайн-детекторов"></a>
-### Семь оффлайн-нейродетекторов
+<a id="девять-оффлайн-детекторов"></a>
+### Девять оффлайн-нейродетекторов
 
 Скачиваются один раз в `~/.cache/huggingface/hub` и работают строго без сети (`HF_HUB_OFFLINE=1`):
 
 1. `GeorgeDrayson/modernbert-ai-detection-raid-mage`
 2. `yaful/MAGE`
 3. `fakespot-ai/roberta-base-ai-text-detection-v1`
-4. `desklib/ai-text-detector-v1.01` *(быстрая проверка внутри EN-цикла)*
+4. `desklib/ai-text-detector-v1.01`
 5. `rasbt/ai-text-detector-modernbert` *(контекст 8K)*
-6. `TrustSafeAI/RADAR-Vicuna-7B`
+6. `TrustSafeAI/RADAR-Vicuna-7B` *(перефразирование)*
 7. `yaya36095/xlm-roberta-text-detector` *(мультиязычный RU/UK)*
+8. `SuperAnnotate/ai-detector` *(RoBERTa-large, обученный на 44k RAID + 14 LLM; ловит и короткий ИИ-текст)*
+9. `openai-community/gpt2-medium` *(zero-shot **Fast-DetectGPT**, ICLR 2024)*
 
 ### Инструменты MCP
 

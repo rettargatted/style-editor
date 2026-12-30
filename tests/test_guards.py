@@ -184,6 +184,7 @@ class TestAnyLengthHumanization(unittest.TestCase):
         with (
             mock.patch.object(server, "_neural_ai_score_en", return_value=10),
             mock.patch.object(server, "_raid_mage_ai_score_en", return_value=18),
+            mock.patch.object(server, "_superannotate_ai_score_en", return_value=12),
             mock.patch.object(server, "_desklib_ai_score_en", return_value=95) as m_desk,
         ):
             ev = server._analyze_ai_score(
@@ -356,8 +357,10 @@ class TestAnyLengthHumanization(unittest.TestCase):
             "Connecting checkout logs directly to accounting removes manual copying for managers."
         )
         chunks = server._group_prose_chunks(server._split_blocks(doc))
-        self.assertEqual(len(chunks), 1)
-        self.assertTrue(chunks[0][0])
+        # Keep prose paragraphs and Markdown bullet lists separate so HIP never collapses bullets into a run-on wall.
+        self.assertEqual(len(chunks), 3)
+        self.assertTrue(all(flag for flag, _ in chunks))
+        self.assertIn("- Shared inventory", chunks[1][1])
 
         flattened = (
             "Small retail businesses lose time to repetitive back-office tasks nearly half the workweek. "
@@ -550,12 +553,25 @@ class TestBlockSplittingRhythmAndRAM(unittest.TestCase):
             "_raid_mage_detector_cache",
             "_mage_detector_cache",
             "_xlm_detector_cache",
+            "_superannotate_detector_cache",
+            "_fast_detectgpt_cache",
         ]
         for attr in cache_attrs:
             setattr(server, attr, ("dummy", "dummy"))
         server._release_neural_detectors()
         for attr in cache_attrs:
             self.assertIsNone(getattr(server, attr), f"{attr} was not cleared")
+
+    def test_clock_time_guard_and_stray_punctuation_space(self) -> None:
+        orig = "On Tuesday morning the manager checks invoices and emails ten buyers."
+        bad = "At 10am on Tuesday morning the manager checks invoices and emails ten buyers by 3pm."
+        ok, reason = server._is_output_sane(orig, bad, "en")
+        self.assertFalse(ok)
+        self.assertIn("время", reason)
+        self.assertEqual(
+            server._preserve_terminal_punct("Shared spreadsheets fail.", "Shared spreadsheets fail with inventory ."),
+            "Shared spreadsheets fail with inventory.",
+        )
 
 
 class TestCrossPlatformSupport(unittest.TestCase):

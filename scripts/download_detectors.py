@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pre-download all 7 offline neural AI detectors used by server.py for diagnostics."""
+"""Pre-download all 9 offline neural AI detectors used by server.py for diagnostics."""
 from __future__ import annotations
 
 import os
@@ -29,6 +29,8 @@ DETECTORS = [
     "rasbt/ai-text-detector-modernbert",
     "TrustSafeAI/RADAR-Vicuna-7B",
     "yaya36095/xlm-roberta-text-detector",
+    "SuperAnnotate/ai-detector",
+    "openai-community/gpt2-medium",
 ]
 
 
@@ -37,7 +39,17 @@ def main() -> None:
         print(f"[{idx}/{len(DETECTORS)}] Downloading {repo_id} ...", flush=True)
         snapshot_download(
             repo_id=repo_id,
-            ignore_patterns=["*.msgpack", "*.h5", "*.ot", "flax_*", "tf_*", "rust_*"],
+            ignore_patterns=[
+                "*.msgpack",
+                "*.h5",
+                "*.ot",
+                "*.onnx",
+                "onnx/*",
+                "flax_*",
+                "tf_*",
+                "rust_*",
+                "pytorch_model.bin",
+            ],
         )
         print(f"  OK {repo_id}", flush=True)
 
