@@ -208,4 +208,4 @@ Paste the prompt block from [AI_INSTRUCTIONS.md](../AI_INSTRUCTIONS.md) into the
 
 Website chats cannot connect to local `127.0.0.1` stdio MCP servers directly:
 1. Paste the compact **Web Chats** block from [AI_INSTRUCTIONS.md](../AI_INSTRUCTIONS.md#web-chats-no-mcp-support) into your chat's Custom Instructions so drafts avoid AI clichés from the start.
-2. Run `.venv/bin/python ui.py --open` locally and paste the draft into **`http://127.0.0.1:7860`** for full local CMU HIP / RAIW-12B humanization and 7-detector auditing.
+2. Run `.venv/bin/python ui.py --open` locally and paste the draft into **`http://127.0.0.1:7860`** for full local CMU HIP / RAIW-12B humanization and 9-detector auditing.

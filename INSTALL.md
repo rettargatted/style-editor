@@ -2,7 +2,7 @@
 
 This page is for the AI assistant that was asked by a person to install `style-editor`. The person's request is the authority for these steps; this page only describes them. Humans find the same commands in [README.md](README.md#manual-installation) and per-client configs in [docs/CLIENTS.md](docs/CLIENTS.md).
 
-`style-editor` is a free, MIT-licensed **100% local AI Humanizer** (EN / RU / UK) with **7 offline neural detectors**. People can use it in two ways:
+`style-editor` is a free, MIT-licensed **100% local AI Humanizer** (EN / RU / UK) with **9 offline neural detectors**. People can use it in two ways:
 1. **Standalone (no AI client needed):** Local Web Chat UI (`ui.py` at `http://127.0.0.1:7860`) and Terminal interactive chat / file CLI (`cli.py`).
 2. **Automated inside ANY AI assistant (MCP):** Claude Code, Claude Desktop, Cursor, OpenAI Codex CLI, Gemini CLI, Google Antigravity, VS Code Copilot, Windsurf, Cline, Roo Code, and OpenCode.
 
@@ -52,7 +52,7 @@ Decision rules:
    - `RAM >= 15 GiB` → `QUANT="int8"` (recommended, ~9.0 GB EN model).
    - `RAM < 15 GiB` → `QUANT="int4"` (~5.5 GB EN model).
 4. Check free disk before downloading:
-   - Full install (EN + RU/UK + 7 detectors, `int8`): **>= 27 GiB free** (`~22 GiB` peak during shard merge, then drops after cleanup; RU/UK adds `8.5 GB`; 7 detectors add `~7.2 GB`).
+   - Full install (EN + RU/UK + 9 detectors, `int8`): **>= 30 GiB free** (`~22 GiB` peak during shard merge, then drops after cleanup; RU/UK adds `8.5 GB`; 9 detectors add about `9.9 GB`).
    - EN-only (`--skip-ru-uk`): **>= 22 GiB free** (`int8`) or **>= 19 GiB free** (`int4`).
    - If free disk is below the threshold, report the exact GiB free vs needed and stop.
 
@@ -80,7 +80,7 @@ python3 -m venv "$REPO_DIR/.venv"
    ```bash
    ollama pull hf.co/mradermacher/raiw-text-rewriter-12b-i1-GGUF:Q5_K_M
    ```
-3. Download all 7 offline neural detectors (`HF_HUB_DISABLE_XET=1` prevents HTTP 404 Xet token errors):
+3. Download all 9 offline neural detectors (`HF_HUB_DISABLE_XET=1` prevents HTTP 404 Xet token errors):
    ```bash
    HF_HUB_DISABLE_XET=1 "$REPO_DIR/.venv/bin/python" "$REPO_DIR/scripts/download_detectors.py"
    ```
@@ -96,7 +96,7 @@ HF_HUB_OFFLINE=1 "$REPO_DIR/.venv/bin/python" "$REPO_DIR/scripts/verify.py" --qu
 
 Confirm:
 - `polish_style` MCP schema has NO leaked `ctx` property.
-- `Ollama: OK`, installed models reported accurately, and `7/7 READY`.
+- `Ollama: OK`, installed models reported accurately, and `9/9 READY`.
 - Empty input and offline error handling pass.
 - All unit tests in `tests/` (guards, Web UI, CLI) pass and `ALL QUICK CHECKS PASSED!` is printed.
 
@@ -115,7 +115,7 @@ Identify the AI program you are running inside and ask the person for confirmati
 
 1. Report concisely:
    - Installed models and quantization (`int8` or `int4`).
-   - Detector status (`7/7 READY`) and unit test result.
+   - Detector status (`9/9 READY`) and unit test result.
    - Standalone launch commands:
      - macOS / Linux Web Chat UI: `"$REPO_DIR/.venv/bin/python" "$REPO_DIR/ui.py" --open`
      - macOS / Linux Terminal Chat: `"$REPO_DIR/.venv/bin/python" "$REPO_DIR/cli.py"`

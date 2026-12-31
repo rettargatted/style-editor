@@ -110,9 +110,9 @@ if ($WithChat) {
     Write-Host "=== Optional: install uncensored chat model with -WithChat (or ollama pull dolphin3:8b for fast 4.9 GB option) ==="
 }
 
-# 6. Download 7 offline neural detectors
+# 6. Download 9 offline neural detectors
 Write-Host ""
-Write-Host "=== Downloading 7 offline neural detectors ==="
+Write-Host "=== Downloading 9 offline neural detectors ==="
 $env:HF_HUB_DISABLE_XET = "1"
 & $VenvPy (Join-Path $RepoDir "scripts\download_detectors.py")
 if ($LASTEXITCODE -ne 0) { throw "Failed to download offline neural detectors." }

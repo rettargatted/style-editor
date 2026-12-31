@@ -111,9 +111,9 @@ else
   echo "=== Optional: install uncensored chat model with --with-chat (or ollama pull dolphin3:8b for fast 4.9 GB option) ==="
 fi
 
-# 6. Download 7 offline neural detectors
+# 6. Download 9 offline neural detectors
 echo ""
-echo "=== Downloading 7 offline neural detectors ==="
+echo "=== Downloading 9 offline neural detectors ==="
 "$REPO_DIR/.venv/bin/python" "$REPO_DIR/scripts/download_detectors.py"
 
 # 7. Quick verification

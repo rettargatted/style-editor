@@ -39,15 +39,20 @@ def _format_check(res: dict) -> str:
     for label, key in (
         ("Desklib DeBERTa", "desklib_ai_pct"),
         ("RAID+MAGE ModernBERT", "raid_mage_ai_pct"),
+        ("SuperAnnotate RAID", "superannotate_ai_pct"),
         ("RoBERTa", "roberta_ai_pct"),
         ("ModernBERT-8K", "modernbert_ai_pct"),
-        ("MAGE Longformer", "mage_ai_pct"),
         ("RADAR Paraphrase", "radar_paraphrase_pct"),
         ("XLM-RoBERTa (RU/UK)", "xlm_ai_pct"),
+        ("MAGE Longformer (diagnostic)", "mage_ai_pct"),
+        ("Fast-DetectGPT (diagnostic)", "fast_detectgpt_pct"),
     ):
         val = res.get(key)
         if val is not None:
             lines.append(f"  {label}: {val}%")
+    missing = res.get("missing_detectors") or []
+    if missing:
+        lines.append(f"  Missing required detectors: {', '.join(missing)}")
     issues = res.get("issues") or []
     if issues:
         lines.append("Notes:")
@@ -74,9 +79,31 @@ def _run_once(
 
     if check_only:
         norm_lang = server._normalize_language(lang, cleaned)
+        cfg = server.app_config.get_profile("chat")
         res = server._analyze_ai_score(cleaned, norm_lang)
         res["language"] = norm_lang
-        res["passed"] = res["score_pct"] <= server.TARGET_AI_PCT
+        short_en = norm_lang == "en" and server._is_short_en(cleaned)
+        missing = server._missing_required_detectors(
+            res,
+            norm_lang,
+            short_en=short_en,
+            cfg=cfg,
+            require_paraphrase=bool(cfg.get("strict_paraphrase_gate", True)),
+        )
+        sent_audit = server._build_sentence_audit(cleaned, norm_lang, res, cfg, score_loaded_neural=False)
+        light, repair = server._evaluate_traffic_light(cleaned, norm_lang, res, sent_audit, cfg)
+        res["missing_detectors"] = missing
+        res["traffic_light"] = light
+        res["repair_instructions"] = repair
+        res["passed"] = (
+            not missing
+            and light == "green"
+            and (
+                res["score_pct"] <= int(cfg.get("target_ai_pct_ru_uk", server.TARGET_AI_PCT))
+                if norm_lang != "en"
+                else True
+            )
+        )
         server._release_neural_detectors()
         out = json.dumps(res, ensure_ascii=False, indent=2) if as_json else _format_check(res)
         if output_path:
@@ -94,6 +121,8 @@ def _run_once(
     )
     notes = res.get("detector_notes") or []
     has_err = any(str(n).startswith("ОШИБКА:") for n in notes)
+    status = str(res.get("status") or "NEEDS_REVIEW")
+    is_ready = status == "READY" and bool(res.get("ready", True))
 
     if as_json:
         out = json.dumps(res, ensure_ascii=False, indent=2)
@@ -106,9 +135,16 @@ def _run_once(
         print(out)
 
     if not as_json:
-        light = str(res.get("traffic_light") or "green").upper()
+        light = str(res.get("traffic_light") or "yellow").upper()
+        if not is_ready:
+            reason = str(res.get("not_ready_reason") or "").strip()
+            if not reason:
+                reason = str(notes[0]) if notes else f"status={status}, after={res.get('ai_score_after')}%"
+            print(f"НЕ ГОТОВО: {reason}", file=sys.stderr)
+            for mw in (res.get("meaning_warnings") or [])[:5]:
+                print(f"  ! Смысл: {mw.get('reason', '')}", file=sys.stderr)
         print(
-            f"[status={res.get('status')} light={light} passes={res.get('passes_used')} "
+            f"[status={status} light={light} passes={res.get('passes_used')} "
             f"after={res.get('ai_score_after')}%]",
             file=sys.stderr,
         )
@@ -118,7 +154,9 @@ def _run_once(
             for n in notes:
                 if str(n).startswith("ОШИБКА:"):
                     print(n, file=sys.stderr)
-    return 1 if has_err else 0
+    if has_err:
+        return 1
+    return 0 if is_ready else 2
 
 
 def _interactive_chat(lang: str, check_only: bool) -> int:
@@ -187,14 +225,18 @@ def main(argv: list[str] | None = None) -> int:
         help="Input language (default: auto).",
     )
     parser.add_argument("--check", action="store_true", help="Only run AI-score check (no rewrite).")
-    parser.add_argument("--status", action="store_true", help="Check Ollama, models, and 7 detectors.")
+    parser.add_argument("--status", action="store_true", help="Check Ollama, models, and 9 detectors.")
     parser.add_argument("--json", action="store_true", help="Output machine-readable JSON.")
     args = parser.parse_args(argv)
 
     if args.status:
         status_text = server.check_humanizer_status()
         print(status_text)
-        ok = "Ollama: OK" in status_text and "MISSING" not in status_text and status_text.count("READY") == 7
+        ok = (
+            "Ollama: OK" in status_text
+            and "MISSING" not in status_text
+            and status_text.count("READY") == server.EXPECTED_DETECTOR_COUNT
+        )
         return 0 if ok else 1
 
     if args.file:

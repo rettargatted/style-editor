@@ -54,7 +54,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%232AABEE'/%3E%3Cstop offset='100%25' stop-color='%231E88E5'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='6' y='6' width='116' height='116' rx='28' fill='url(%23g)'/%3E%3Cpath d='M31 39.5c0-3.2 2.6-5.5 5.8-5.5h8.2c2.5 0 4.8 1.6 5.6 4l13.4 39.6L77.4 38c.8-2.4 3.1-4 5.6-4h8.2c3.2 0 5.8 2.3 5.8 5.5 0 .9-.2 1.8-.5 2.7l-24.2 54.4c-1.1 2.5-3.6 4.1-6.3 4.1h-4c-2.7 0-5.2-1.6-6.3-4.1L31.5 42.2c-.3-.9-.5-1.8-.5-2.7Z' fill='%23fff'/%3E%3Ccircle cx='94' cy='92' r='11' fill='%2334D399'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='30' fill='%23171716'/%3E%3Cpath fill='%23fff' d='M31 39.5c0-3.2 2.6-5.5 5.8-5.5h8.2c2.5 0 4.8 1.6 5.6 4l13.4 39.6L77.4 38c.8-2.4 3.1-4 5.6-4h8.2c3.2 0 5.8 2.3 5.8 5.5 0 .9-.2 1.8-.5 2.7l-24.2 54.4c-1.1 2.5-3.6 4.1-6.3 4.1h-4c-2.7 0-5.2-1.6-6.3-4.1L31.5 42.2c-.3-.9-.5-1.8-.5-2.7Z'/%3E%3C/svg%3E">
 <script>
 try {
   var _savedScheme = localStorage.getItem("color-scheme");
@@ -63,873 +63,524 @@ try {
   }
 } catch (e) {}
 </script>
-<title>Verba (style-editor) — Local AI Hub &amp; 9-Detector Humanizer</title>
+<meta name="generator" content="style-editor">
+<title>Verba</title>
 <style>
+  /* Verba design system: neutral surfaces, ink controls, colour only for scores. */
   :root {
     color-scheme: light dark;
-    /* Telegram macOS / Dictator Light & Night Palette — synced to OS appearance by default */
-    --bg: light-dark(#f7f8fa, #0e1621);
-    --rail-bg: light-dark(#eef1f5, #17212b);
-    --surface: light-dark(#ffffff, #182533);
-    --surface-2: light-dark(#f2f4f7, #1e2c3a);
-    --surface-3: light-dark(#e5eaf0, #243447);
-    --hover: light-dark(rgba(17, 24, 39, 0.045), rgba(255, 255, 255, 0.055));
-    --border: light-dark(#e2e6ec, #22303f);
-    --border-strong: light-dark(#cdd4de, #2f4256);
-    --text: light-dark(#111827, #f3f6fa);
-    --text-soft: light-dark(#334155, #cbd5e1);
-    --muted: light-dark(#5b6878, #8397ab);
-    --tg: light-dark(#2481cc, #5eb5f7);
-    --tg-hover: light-dark(#1c6fb3, #79c4fa);
-    --tg-ink: light-dark(#ffffff, #071928);
-    --tg-soft: light-dark(#ebf5fd, rgba(94, 181, 247, 0.14));
-    --tg-border: light-dark(#c5e1f7, rgba(94, 181, 247, 0.34));
-    --bubble-out: light-dark(#eff7fe, #2b5278);
-    --bubble-out-border: light-dark(#cfe6fa, #366491);
-    --accent: light-dark(#0f8f63, #34d399);
-    --accent-hover: light-dark(#0b734f, #4adeac);
-    --accent-ink: light-dark(#ffffff, #052218);
-    --accent-soft: light-dark(#e4f7ef, rgba(52, 211, 153, 0.14));
-    --accent-border: light-dark(#a4e0c8, rgba(52, 211, 153, 0.34));
-    --yellow: light-dark(#9a5d00, #fbbf24);
-    --yellow-bg: light-dark(#fef5da, rgba(251, 191, 36, 0.13));
-    --yellow-border: light-dark(#e5be5c, rgba(251, 191, 36, 0.36));
-    --danger: light-dark(#c0291d, #f87171);
-    --danger-bg: light-dark(#fee8e6, rgba(248, 113, 113, 0.13));
-    --danger-border: light-dark(#e5958e, rgba(248, 113, 113, 0.36));
-    --paper: light-dark(#fbfcfe, #141f2b);
-    --console-bg: light-dark(#121a24, #090e15);
-    --console-text: #d4e0ec;
-    --shadow-sm: 0 1px 2px light-dark(rgba(17,24,39,0.05), rgba(0,0,0,0.35));
-    --shadow-md: 0 10px 30px light-dark(rgba(17,24,39,0.09), rgba(0,0,0,0.52));
-    --shadow-lg: 0 24px 68px light-dark(rgba(17,24,39,0.18), rgba(0,0,0,0.74));
-    --radius: 14px;
-    --radius-sm: 10px;
-    --radius-xs: 7px;
-    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
-    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
-    --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", system-ui, sans-serif;
-    accent-color: var(--tg);
-    scrollbar-color: var(--border-strong) transparent;
-    scrollbar-width: thin;
+    --bg: light-dark(#ffffff, #141414);
+    --rail-bg: light-dark(#f7f7f6, #1a1a1a);
+    --surface: light-dark(#ffffff, #1c1c1c);
+    --surface-2: light-dark(#f3f3f2, #242424);
+    --surface-3: light-dark(#e9e9e7, #303030);
+    --hover: light-dark(rgba(23, 23, 22, 0.05), rgba(255, 255, 255, 0.06));
+    --border: light-dark(#e7e7e5, #2b2b2b);
+    --border-strong: light-dark(#d3d3d0, #414141);
+    --text: light-dark(#171716, #f1f1ef);
+    --text-soft: light-dark(#3f3f3d, #cfcfcc);
+    --muted: light-dark(#696966, #9c9c98);
+    --ink: light-dark(#171716, #f1f1ef);
+    --ink-hover: light-dark(#363634, #d6d6d3);
+    --on-ink: light-dark(#ffffff, #141414);
+    --good: light-dark(#1a7f4e, #4cc38a);
+    --good-bg: light-dark(#e6f4ec, rgba(76, 195, 138, 0.15));
+    --warn: light-dark(#946000, #e3b04b);
+    --warn-bg: light-dark(#fbf0d6, rgba(227, 176, 75, 0.16));
+    --bad: light-dark(#bf311f, #f0806f);
+    --bad-bg: light-dark(#fce9e6, rgba(240, 128, 111, 0.16));
+    --shadow-1: 0 1px 2px light-dark(rgba(0,0,0,0.04), rgba(0,0,0,0.3)), 0 8px 24px light-dark(rgba(0,0,0,0.05), rgba(0,0,0,0.25));
+    --shadow-2: 0 24px 70px light-dark(rgba(0,0,0,0.2), rgba(0,0,0,0.65));
+    --r-s: 8px; --r-m: 12px; --r-l: 18px;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", Inter, Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --col: 760px;
+    /* Motion: one curve, three speeds */
+    --ease: cubic-bezier(0.22, 1, 0.36, 1); --fast: 0.15s; --mid: 0.28s; --slow: 0.55s;
+    interpolate-size: allow-keywords;
   }
-
   :root:has(> head > meta[name="color-scheme"][content="dark"]) { color-scheme: dark; }
   :root:has(> head > meta[name="color-scheme"][content="light"]) { color-scheme: light; }
-
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; overflow: hidden; }
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--sans);
-    font-size: 14px;
-    line-height: 1.5;
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
-  }
-  button, input, select, textarea { font: inherit; color: inherit; }
-  button { cursor: pointer; background: none; border: none; }
-  :focus-visible { outline: 2px solid var(--tg); outline-offset: 2px; }
+  *, *::before, *::after { box-sizing: border-box; }
   [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; overflow: hidden; }
+  h1, h2, h3, h4, p { margin: 0; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; transition: background-color var(--fast), border-color var(--fast), color var(--fast), opacity var(--fast), transform var(--mid) var(--ease); }
+  button:active:not(:disabled) { transform: scale(0.965); }
+
+  /* Motion */
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes pop { from { opacity: 0; transform: scale(0.6); } }
+  @keyframes grow { from { transform: scaleX(0); } }
+  @keyframes turn { from { opacity: 0; transform: rotate(-70deg) scale(0.7); } }
+  .a-rise { animation: rise var(--slow) var(--ease) backwards; }
+  .a-fade { animation: fade var(--mid) var(--ease) backwards; }
+  .a-pop { animation: pop var(--mid) var(--ease) backwards; }
+  .a-turn { animation: turn var(--slow) var(--ease) backwards; }
+  .a-list > * { animation: rise var(--slow) var(--ease) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+  details::details-content { height: 0; opacity: 0; overflow: clip; transition: height var(--mid) var(--ease), opacity var(--mid), content-visibility var(--mid) allow-discrete; }
+  details[open]::details-content { height: auto; opacity: 1; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.38s; }
+  button:disabled { cursor: default; opacity: 0.45; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  ::selection { background: light-dark(#d9d9d5, #4a4a47); }
+  * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+  .i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .spacer { flex: 1; }
   .tabular { font-variant-numeric: tabular-nums; }
 
-  /* 3-Column Native macOS / Telegram Dictator Shell */
-  .app-shell {
-    display: grid;
-    grid-template-columns: 278px minmax(0, 1fr) 318px;
-    height: 100dvh;
-    width: 100%;
-    overflow: hidden;
-  }
-  .app-shell.left-collapsed { grid-template-columns: 0 minmax(0, 1fr) 318px; }
-  .app-shell.right-collapsed { grid-template-columns: 278px minmax(0, 1fr) 0; }
+  /* Shell */
+  .app-shell { display: grid; grid-template-columns: 264px minmax(0, 1fr) 304px; height: 100vh; height: 100dvh; overflow: hidden; transition: grid-template-columns var(--mid) var(--ease); }
+  .app-shell.left-collapsed { grid-template-columns: 0 minmax(0, 1fr) 304px; }
+  .app-shell.right-collapsed { grid-template-columns: 264px minmax(0, 1fr) 0; }
   .app-shell.left-collapsed.right-collapsed { grid-template-columns: 0 minmax(0, 1fr) 0; }
+  .left-rail, .right-rail { transition: opacity var(--mid), transform var(--mid) var(--ease), display var(--mid) allow-discrete; }
+  .left-rail { width: 264px; justify-self: end; }
+  .right-rail { width: 304px; justify-self: start; }
+  .left-collapsed .left-rail, .right-collapsed .right-rail { display: none; opacity: 0; }
+  @starting-style { .left-rail, .right-rail { opacity: 0; } }
+  .left-rail { grid-column: 1; }
+  .center-col { grid-column: 2; }
+  .right-rail { grid-column: 3; }
 
-  /* Left Sidebar (Telegram Chat List Aesthetic) */
-  aside.left-rail {
-    background: var(--rail-bg);
-    border-right: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    overflow: hidden;
-  }
-  .rail-head {
-    padding: 14px 12px 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .brand-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 0 2px;
-  }
-  .brand-svg {
-    width: 34px;
-    height: 34px;
-    flex-shrink: 0;
-    border-radius: 9px;
-    box-shadow: var(--shadow-sm);
-  }
-  .brand-meta { min-width: 0; flex: 1; }
-  .brand-title-line { display: flex; align-items: center; gap: 6px; }
-  .brand-name {
-    font-family: var(--display);
-    font-weight: 760;
-    font-size: 15px;
-    letter-spacing: -0.025em;
-    line-height: 1.1;
-  }
-  .ver-chip {
-    font-family: var(--mono);
-    font-size: 10px;
-    font-weight: 700;
-    padding: 1px 6px;
-    border-radius: 999px;
-    background: var(--tg-soft);
-    color: var(--tg);
-    border: 1px solid var(--tg-border);
-  }
-  .brand-sub {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 11px;
-    color: var(--muted);
-    margin-top: 2px;
-  }
-  .status-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--muted);
-    flex-shrink: 0;
-  }
-  .status-dot.ok { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-  .status-dot.err { background: var(--danger); }
-
-  /* macOS Segmented Mode Switcher */
-  .mode-switch {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 3px;
-    padding: 3px;
-    background: var(--surface-3);
-    border-radius: 10px;
-  }
-  .mode-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    padding: 6px 6px;
-    border-radius: 8px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--muted);
-    transition: background 0.14s, color 0.14s, box-shadow 0.14s;
-    white-space: nowrap;
-  }
+  /* Left rail */
+  .left-rail { display: flex; flex-direction: column; min-height: 0; background: var(--rail-bg); border-right: 1px solid var(--border); }
+  .rail-head { padding: 16px 12px 8px; display: flex; flex-direction: column; gap: 10px; }
+  .brand-row { display: flex; align-items: center; gap: 10px; padding: 0 6px 4px; }
+  .brand-svg { width: 26px; height: 26px; flex: none; }
+  .brand-svg rect { fill: var(--ink); }
+  .brand-svg path { fill: var(--on-ink); }
+  .brand-name { font-size: 16px; font-weight: 650; letter-spacing: -0.02em; }
+  .ver-chip { font-size: 12px; color: var(--muted); margin-left: auto; }
+  .mode-switch { position: relative; display: grid; grid-template-columns: 1fr auto; padding: 3px; gap: 2px; border-radius: 10px; background: var(--surface-3); }
+  .mode-switch::before { content: ""; position: absolute; top: 3px; bottom: 3px; left: 0; width: var(--w, 0); border-radius: 8px; background: light-dark(#fff, #474745); box-shadow: 0 1px 2px rgba(0,0,0,0.1); transform: translateX(var(--x, 0)); }
+  .mode-switch.ready::before { transition: transform var(--mid) var(--ease), width var(--mid) var(--ease); }
+  .mode-btn { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: none; font-size: 13px; font-weight: 500; color: var(--muted); white-space: nowrap; }
   .mode-btn:hover { color: var(--text); }
-  .mode-btn.active {
-    background: var(--surface);
-    color: var(--text);
-    box-shadow: var(--shadow-sm);
-  }
-  .mode-btn.active[data-mode="humanizer"] { color: var(--accent); }
-  .mode-btn.active[data-mode="chat"] { color: var(--tg); }
-  .mode-count {
-    font-family: var(--mono);
-    font-size: 10px;
-    padding: 0 5px;
-    border-radius: 999px;
-    background: var(--surface-2);
-    color: var(--muted);
-  }
-
-  .rail-actions-row { display: flex; gap: 6px; align-items: center; }
-  .chat-search {
-    flex: 1;
-    min-width: 0;
-    height: 32px;
-    padding: 0 11px;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    font-size: 12.5px;
-    color: var(--text);
-  }
-  .chat-search::placeholder { color: var(--muted); }
-  .new-chat-circle {
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    background: var(--tg);
-    color: var(--tg-ink);
-    display: grid;
-    place-items: center;
-    font-size: 18px;
-    font-weight: 500;
-    flex-shrink: 0;
-    box-shadow: var(--shadow-sm);
-    transition: background 0.12s, transform 0.1s;
-  }
-  .new-chat-circle:hover { background: var(--tg-hover); transform: scale(1.04); }
-
-  /* Telegram-style Chat List Rows */
-  .chat-list {
-    flex: 1;
-    overflow-y: auto;
-    padding: 2px 8px 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .chat-item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 9px;
-    border-radius: 11px;
-    cursor: pointer;
-    transition: background 0.1s;
-    position: relative;
-  }
+  .mode-btn.active { color: var(--text); }
+  .rail-line { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 10px; border: 0; border-radius: var(--r-s); background: none; font-size: 13.5px; color: var(--text); text-align: left; white-space: nowrap; }
+  .rail-line:hover { background: var(--hover); }
+  .rail-line .i { color: var(--muted); }
+  .search-line { position: relative; display: flex; align-items: center; }
+  .search-line .i { position: absolute; left: 10px; color: var(--muted); pointer-events: none; }
+  .chat-search { width: 100%; height: 34px; padding: 0 10px 0 36px; border: 0; border-radius: var(--r-s); background: none; font-size: 13.5px; }
+  .chat-search::placeholder { color: var(--text); opacity: 1; }
+  .chat-search:hover { background: var(--hover); }
+  .chat-search:focus { outline: none; background: var(--surface); box-shadow: 0 0 0 1px var(--border-strong); }
+  .chat-search:focus::placeholder { color: var(--muted); }
+  .chat-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 12px 16px; }
+  .list-group { padding: 14px 10px 6px; font-size: 12px; color: var(--muted); }
+  .list-empty { padding: 28px 12px; font-size: 13px; color: var(--muted); text-align: center; }
+  .chat-item { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 6px 0 10px; border-radius: var(--r-s); cursor: pointer; transition: background-color var(--fast), transform var(--mid) var(--ease); }
+  .chat-item:active { transform: scale(0.985); }
   .chat-item:hover { background: var(--hover); }
-  .chat-item.active {
-    background: var(--tg);
-    color: var(--tg-ink);
-    box-shadow: var(--shadow-sm);
-  }
-  .chat-item.active[data-mode="humanizer"] {
-    background: var(--accent);
-    color: var(--accent-ink);
-  }
-  .chat-avatar {
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    font-size: 15px;
-    font-weight: 700;
-    flex-shrink: 0;
-    background: var(--tg-soft);
-    color: var(--tg);
-  }
-  .chat-item[data-mode="humanizer"] .chat-avatar {
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
-  .chat-item.active .chat-avatar {
-    background: rgba(255,255,255,0.22);
-    color: inherit;
-  }
-  .chat-item-main { min-width: 0; flex: 1; }
-  .chat-item-title {
-    font-size: 13px;
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .chat-item-meta {
-    font-size: 11.5px;
-    color: var(--muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    margin-top: 1px;
-  }
-  .chat-item.active .chat-item-meta { color: inherit; opacity: 0.85; }
-  .chat-item-actions { display: none; align-items: center; gap: 2px; }
-  .chat-item:hover .chat-item-actions,
-  .chat-item:focus-within .chat-item-actions { display: flex; }
-  .icon-btn-sm {
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    color: currentColor;
-    opacity: 0.72;
-    font-size: 12px;
-  }
-  .icon-btn-sm:hover { opacity: 1; background: rgba(128,128,128,0.2); }
+  .chat-item.active { background: var(--surface-3); }
+  .chat-item-title { flex: 1; min-width: 0; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chat-item-score { display: inline-flex; align-items: center; gap: 6px; padding-right: 4px; font-size: 12px; color: var(--muted); }
+  .chat-item-actions { display: none; gap: 2px; }
+  .chat-item:hover .chat-item-actions, .chat-item:focus-within .chat-item-actions { display: flex; }
+  .chat-item:hover .chat-item-score, .chat-item:focus-within .chat-item-score { display: none; }
+  .icon-btn-sm { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); }
+  .icon-btn-sm:hover { background: var(--surface-3); color: var(--text); }
+  .chat-item.active .icon-btn-sm:hover { background: var(--border-strong); }
+  .icon-btn-sm .i { width: 14px; height: 14px; }
+  .dot, .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border-strong); flex: none; }
+  .dot.green, .status-dot.ok { background: var(--good); }
+  .dot.yellow { background: var(--warn); }
+  .dot.red, .status-dot.err { background: var(--bad); }
+  .rail-foot { padding: 8px 12px 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
+  .rail-foot .status-dot { margin: 0 4.5px; }
+  .rail-foot-row { display: flex; align-items: center; gap: 2px; }
+  .rail-foot-row .rail-line { flex: 1; min-width: 0; }
 
-  .rail-foot {
-    padding: 9px 10px;
-    border-top: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    background: var(--rail-bg);
-  }
-  .rail-foot-row { display: flex; align-items: center; gap: 5px; }
-  .rail-btn {
-    flex: 1;
-    min-height: 31px;
-    padding: 0 8px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    font-size: 12px;
-    font-weight: 600;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    color: var(--text-soft);
-    white-space: nowrap;
-  }
-  .rail-btn:hover { background: var(--surface-2); color: var(--text); }
-  .rail-btn.has-update {
-    background: var(--tg-soft);
-    border-color: var(--tg-border);
-    color: var(--tg);
-  }
+  /* Controls */
+  .icon-toggle { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--r-s); background: none; color: var(--muted); flex: none; position: relative; }
+  .icon-toggle:hover, .icon-toggle[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+  .icon-toggle .i { width: 18px; height: 18px; }
+  .err-badge { position: absolute; top: 1px; right: 0; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--bad); color: light-dark(#fff, #141414); font-size: 12px; line-height: 15px; font-weight: 600; text-align: center; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 16px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); font-size: 13.5px; font-weight: 500; white-space: nowrap; }
+  .btn:hover:not(:disabled) { background: var(--surface-2); }
+  .btn.sm { height: 32px; padding: 0 13px; font-size: 13px; }
+  .btn.primary { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+  .btn.primary:hover:not(:disabled) { background: var(--ink-hover); border-color: var(--ink-hover); }
+  .btn.quiet { border-color: transparent; background: none; color: var(--text-soft); }
+  .btn.quiet:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+  .btn.danger { border-color: transparent; background: none; color: var(--bad); }
+  .btn.danger:hover:not(:disabled) { background: var(--bad-bg); }
+  .btn.on { background: var(--surface-3); border-color: transparent; }
+  .pill { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--surface-2); color: var(--text-soft); font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .pill.ok { background: var(--good-bg); color: var(--good); }
+  .pill.warn { background: var(--warn-bg); color: var(--warn); }
+  .pill.err { background: var(--bad-bg); color: var(--bad); }
+  .quiet-select { height: 32px; max-width: 260px; padding: 0 26px 0 10px; border: 0; border-radius: var(--r-s); font-size: 13px; color: var(--text-soft); text-overflow: ellipsis; cursor: pointer; appearance: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 9px center; }
+  .quiet-select:hover { background-color: var(--hover); color: var(--text); }
+  .quiet-select option { background: var(--surface); color: var(--text); }
 
-  /* Center Column */
-  main.center-col {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-    background: var(--bg);
-    position: relative;
-  }
-  header.canvas-bar {
-    height: 54px;
-    padding: 0 12px;
-    border-bottom: 1px solid var(--border);
-    background: var(--surface);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-    overflow: hidden;
-    min-width: 0;
-  }
-  .icon-toggle {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    display: grid;
-    place-items: center;
-    color: var(--muted);
-    font-size: 15px;
-    flex-shrink: 0;
-  }
-  .icon-toggle:hover { background: var(--hover); color: var(--text); }
-  .thread-title-input {
-    font-family: var(--display);
-    font-size: 14px;
-    font-weight: 700;
-    letter-spacing: -0.015em;
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: 8px;
-    padding: 4px 7px;
-    flex: 1 1 140px;
-    min-width: 90px;
-    color: var(--text);
-    text-overflow: ellipsis;
-  }
+  /* Centre */
+  .center-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+  .canvas-bar { display: flex; align-items: center; gap: 4px; height: 54px; padding: 0 12px; flex: none; }
+  .thread-title-input { flex: 1; min-width: 0; height: 34px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--r-s); background: none; font-size: 14px; font-weight: 550; text-overflow: ellipsis; }
   .thread-title-input:hover { background: var(--hover); }
-  .thread-title-input:focus { background: var(--surface-2); border-color: var(--tg); outline: none; }
-  .spacer { flex: 1; }
+  .thread-title-input:focus { outline: none; background: var(--surface); border-color: var(--border-strong); }
+  .update-banner { display: flex; align-items: center; gap: 8px; margin: 0 16px 8px; padding: 8px 8px 8px 16px; border-radius: var(--r-m); background: var(--surface-2); font-size: 13px; }
+  .update-banner { transition: opacity var(--mid), transform var(--mid) var(--ease), display var(--mid) allow-discrete; }
+  .update-banner[hidden] { opacity: 0; transform: translateY(-8px); }
+  @starting-style { .update-banner:not([hidden]) { opacity: 0; transform: translateY(-8px); } }
+  .notice { display: flex; align-items: flex-start; gap: 10px; margin: 0 16px 8px; padding: 10px 8px 10px 16px; border-radius: var(--r-m); background: var(--warn-bg); font-size: 13px; line-height: 1.5; }
+  .notice .i { flex: none; margin-top: 2px; color: var(--warn); }
+  .notice span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .notice .btn { flex: none; margin: -3px 0; }
+  .work { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .stream-wrap { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 24px 28px; }
+  .stream-inner { max-width: var(--col); margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+  .work.is-empty { justify-content: safe center; overflow-y: auto; padding-bottom: 7vh; }
+  .work.is-empty .stream-wrap { flex: none; overflow: visible; padding-bottom: 24px; }
+  .hero h1 { font-size: clamp(26px, 3.1vw, 36px); line-height: 1.15; font-weight: 620; letter-spacing: -0.032em; text-align: center; text-wrap: balance; }
+  .starters { width: 100%; max-width: calc(var(--col) + 48px); margin: 0 auto; padding: 4px 24px 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 
-  .pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 25px;
-    padding: 0 9px;
-    border-radius: 999px;
-    font-size: 11.5px;
-    font-weight: 600;
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-    color: var(--text-soft);
-    white-space: nowrap;
-  }
-  .pill.ok { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
-  .pill.hub { background: var(--tg-soft); border-color: var(--tg-border); color: var(--tg); }
-  .pill.warn { background: var(--yellow-bg); border-color: var(--yellow-border); color: var(--yellow); }
-  .pill.err { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
+  /* Messages */
+  .msg-user { align-self: flex-end; max-width: 82%; padding: 10px 16px; border-radius: 18px; background: var(--surface-2); font-size: 15px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg-assistant { min-width: 0; }
+  .msg-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12.5px; color: var(--muted); }
+  .msg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; }
+  .reply .msg-actions { margin: 8px 0 0 -10px; gap: 0; }
+  .mem-note { align-self: center; font-size: 12.5px; color: var(--muted); }
 
-  /* Non-intrusive GitHub Update Bar */
-  .update-banner {
-    padding: 8px 16px;
-    background: var(--tg-soft);
-    border-bottom: 1px solid var(--tg-border);
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 12.5px;
-    color: var(--text);
-    flex-shrink: 0;
-  }
-  .update-banner.ready {
-    background: var(--accent-soft);
-    border-bottom-color: var(--accent-border);
-  }
-  .update-banner strong { font-weight: 650; }
+  .source-note { border-radius: var(--r-m); background: var(--surface-2); font-size: 14px; color: var(--text-soft); }
+  .source-note summary { display: flex; align-items: center; gap: 12px; height: 42px; padding: 0 14px; cursor: pointer; list-style: none; }
+  .source-note summary::-webkit-details-marker { display: none; }
+  .source-note summary strong { font-weight: 550; color: var(--text); flex: none; }
+  .source-note summary span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+  .source-note[open] summary span { visibility: hidden; }
+  .source-note summary .i { color: var(--muted); }
+  summary .i { transition: transform var(--mid) var(--ease); }
+  .source-note[open] summary .i { transform: rotate(180deg); }
+  .source-note div { padding: 2px 14px 14px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
 
-  .model-select {
-    height: 31px;
-    max-width: 185px;
-    min-width: 0;
-    padding: 0 8px;
-    border-radius: 8px;
-    border: 1px solid var(--border-strong);
-    background: var(--surface-2);
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    flex-shrink: 1;
-  }
-  .lang-select {
-    height: 30px;
-    padding: 0 8px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-    font-size: 12px;
-    font-weight: 600;
-  }
-
-  /* Message Stream */
-  .stream-wrap {
-    flex: 1;
-    overflow-y: auto;
-    padding: 20px 22px;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    min-height: 0;
-  }
-  .stream-inner {
-    width: 100%;
-    max-width: 820px;
-    margin: 0 auto;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-
-  /* Welcome Hero */
-  .hero {
-    margin: 5vh auto 0;
-    max-width: 680px;
-    padding: 28px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 18px;
-    box-shadow: var(--shadow-sm);
-  }
-  .hero-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 11px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    margin-bottom: 12px;
-  }
-  .hero-badge.hum { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border); }
-  .hero-badge.hub { background: var(--tg-soft); color: var(--tg); border: 1px solid var(--tg-border); }
-  .hero h1 {
-    font-family: var(--display);
-    font-size: 24px;
-    font-weight: 760;
-    letter-spacing: -0.025em;
-    line-height: 1.2;
-    margin-bottom: 8px;
-  }
-  .hero p { color: var(--muted); font-size: 14px; margin-bottom: 18px; max-width: 58ch; }
-  .starter-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
-  .starter-card {
-    text-align: left;
-    padding: 12px 13px;
-    border-radius: 12px;
-    border: 1px solid var(--border);
-    background: var(--paper);
-    transition: border-color 0.14s, transform 0.12s, background 0.12s;
-  }
-  .starter-card:hover { border-color: var(--accent); background: var(--surface-2); transform: translateY(-1px); }
-  .starter-card.hub:hover { border-color: var(--tg); }
-  .starter-card strong { display: block; font-size: 12.5px; margin-bottom: 3px; color: var(--text); }
-  .starter-card span { font-size: 11.5px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-
-  /* Telegram Message Bubbles */
-  .msg-user {
-    align-self: flex-end;
-    max-width: 78%;
-    padding: 11px 15px;
-    border-radius: 16px 16px 4px 16px;
-    background: var(--bubble-out);
-    border: 1px solid var(--bubble-out-border);
-    color: var(--text);
-    white-space: pre-wrap;
-    word-wrap: break-word;
-    font-size: 14px;
-    box-shadow: var(--shadow-sm);
-  }
-  .msg-assistant {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px 16px 16px 4px;
-    padding: 15px 17px;
-    box-shadow: var(--shadow-sm);
-    display: flex;
-    flex-direction: column;
-    gap: 11px;
-  }
-  .msg-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
-  .msg-author { font-weight: 700; color: var(--tg); font-size: 12.5px; }
-  .msg-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--border); }
-
-  /* Buttons */
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 32px;
-    padding: 0 12px;
-    border-radius: 8px;
-    border: 1px solid var(--border-strong);
-    background: var(--surface-2);
-    color: var(--text);
-    font-size: 12.5px;
-    font-weight: 600;
-    transition: background 0.12s, border-color 0.12s, filter 0.12s;
-    white-space: nowrap;
-  }
-  .btn:hover:not(:disabled) { background: var(--surface-3); }
-  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .btn.sm { min-height: 27px; padding: 0 9px; font-size: 12px; }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-  .btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
-  .btn.tg-primary { background: var(--tg); border-color: var(--tg); color: var(--tg-ink); }
-  .btn.tg-primary:hover:not(:disabled) { background: var(--tg-hover); }
-  .btn.danger { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
-  .btn.yellow { background: var(--yellow-bg); border-color: var(--yellow-border); color: var(--yellow); }
-  .btn.bridge { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
-
-  /* Traffic Light Verdict & Tabs */
-  .verdict-bar {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 9px 12px;
-    border-radius: 10px;
-    font-size: 12.5px;
-    font-weight: 650;
-    flex-wrap: wrap;
-  }
-  .verdict-bar.green { background: var(--accent-soft); border: 1px solid var(--accent-border); color: var(--accent); }
-  .verdict-bar.yellow { background: var(--yellow-bg); border: 1px solid var(--yellow-border); color: var(--yellow); }
-  .verdict-bar.red { background: var(--danger-bg); border: 1px solid var(--danger-border); color: var(--danger); }
-
-  .card-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); }
-  .card-tab { position: relative; padding: 7px 12px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .result-card { border: 1px solid var(--border); border-radius: var(--r-l); background: var(--surface); padding: 18px 22px 16px; box-shadow: var(--shadow-1); }
+  .result-card > p { margin-top: 10px; color: var(--text-soft); }
+  .verdict-bar { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 600; }
+  .verdict-bar .i { width: 18px; height: 18px; }
+  .verdict-bar.green .i { color: var(--good); }
+  .verdict-bar.yellow .i { color: var(--warn); }
+  .verdict-bar.red .i { color: var(--bad); }
+  .verdict-bar .tabular { margin-left: auto; font-weight: 450; font-size: 13px; color: var(--muted); }
+  .why-list { margin: 10px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.55; color: var(--text-soft); }
+  .why-list li + li { margin-top: 2px; }
+  .meaning { margin-top: 16px; padding: 14px 16px; border-radius: var(--r-m); background: var(--warn-bg); }
+  .meaning h3 { font-size: 14px; font-weight: 600; }
+  .meaning-item { margin-top: 12px; }
+  .meaning-item + .meaning-item { padding-top: 12px; border-top: 1px solid var(--border); }
+  .meaning-why { font-size: 14px; font-weight: 550; overflow-wrap: anywhere; }
+  .meaning dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 6px 0 0; font-size: 14px; line-height: 1.55; }
+  .meaning dt { color: var(--text-soft); }
+  .meaning dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .meaning .btn { margin-top: 12px; }
+  .card-tabs { display: flex; gap: 18px; margin: 12px 0 16px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+  .card-tab { height: 34px; padding: 0; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; font-size: 13px; color: var(--muted); white-space: nowrap; }
   .card-tab:hover { color: var(--text); }
-  .card-tab[aria-selected="true"] { color: var(--tg); }
-  .card-tab[aria-selected="true"]::after {
-    content: "";
-    position: absolute;
-    inset: auto 0 -1px;
-    border-block-end: 2px solid var(--tg);
-  }
+  .card-tab[aria-selected="true"] { color: var(--text); font-weight: 550; border-bottom-color: var(--ink); }
+  .card-tab:focus-visible { outline-offset: -2px; }
+  .paper-out { font-size: 16px; line-height: 1.68; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .sent-chip { cursor: pointer; border-radius: 4px; padding: 2px 1px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  .sent-chip:hover { background: var(--hover); }
+  .sent-chip.yellow { background: var(--warn-bg); box-shadow: inset 0 -2px 0 var(--warn); }
+  .sent-chip.red { background: var(--bad-bg); box-shadow: inset 0 -2px 0 var(--bad); }
+  .sent-chip.on { outline: 1.5px solid var(--ink); outline-offset: 1px; }
+  .sent-detail { margin-top: 14px; padding: 10px 14px; border-radius: var(--r-s); background: var(--surface-2); font-size: 13px; color: var(--text-soft); }
+  .diff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .diff-grid .paper-out { font-size: 14px; line-height: 1.62; }
+  .diff-grid > div:first-child .paper-out { color: var(--muted); }
+  .diff-col-label { margin-bottom: 6px; font-size: 12.5px; color: var(--muted); }
 
-  .paper-out {
-    background: var(--paper);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 13px 15px;
-    white-space: pre-wrap;
-    word-wrap: break-word;
-    font-size: 14.5px;
-    line-height: 1.65;
-  }
-  .sent-chip {
-    display: inline;
-    padding: 2px 3px;
-    margin-inline-end: 3px;
-    border-radius: 4px;
-    cursor: pointer;
-    border-bottom: 2px solid transparent;
-  }
-  .sent-chip.green { border-bottom-color: var(--accent); }
-  .sent-chip.yellow { background: var(--yellow-bg); border-bottom-color: var(--yellow); }
-  .sent-chip.red { background: var(--danger-bg); border-bottom-color: var(--danger); }
-  .sent-detail {
-    margin-top: 9px;
-    padding: 9px 12px;
-    border-radius: 8px;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    font-size: 12.5px;
-  }
-  .diff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .diff-col-label { font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .md-body { font-size: 15px; line-height: 1.65; overflow-wrap: anywhere; }
+  .md-body > * + * { margin-top: 10px; }
+  .md-body h1, .md-body h2, .md-body h3 { font-size: 17px; font-weight: 620; letter-spacing: -0.01em; margin-top: 20px; }
+  .md-body ul, .md-body ol { margin-bottom: 0; padding-left: 22px; }
+  .md-body li + li { margin-top: 4px; }
+  .md-body a { color: inherit; text-underline-offset: 3px; }
+  .md-body hr { border: 0; border-top: 1px solid var(--border); margin: 18px 0; }
+  .md-body blockquote { margin: 10px 0 0; padding-left: 14px; border-left: 2px solid var(--border-strong); color: var(--text-soft); }
+  .md-body code.inline-code { font: 0.88em var(--mono); padding: 2px 5px; border-radius: 5px; background: var(--surface-2); }
+  .code-block-wrap { border: 1px solid var(--border); border-radius: var(--r-m); background: var(--rail-bg); overflow: hidden; }
+  .code-block-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 4px 14px; font-size: 12px; color: var(--muted); }
+  .code-block-wrap pre { margin: 0; padding: 4px 14px 14px; overflow-x: auto; font: 13px/1.6 var(--mono); }
+  .streaming-cursor::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-top: 8px; border-radius: 50%; background: var(--ink); animation: pulse 1.1s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.25; } }
+  .result-in .verdict-bar .i { animation: pop var(--slow) var(--ease) 0.15s backwards; }
+  .result-in .why-list > li { animation: rise var(--slow) var(--ease) 0.2s backwards; }
 
-  /* Safe Markdown in Local Chat */
-  .md-body { font-size: 14.5px; line-height: 1.62; color: var(--text); word-wrap: break-word; }
-  .md-body p + p, .md-body ul + p, .md-body ol + p, .md-body pre + p, .md-body blockquote + p { margin-top: 9px; }
-  .md-body h1, .md-body h2, .md-body h3 { font-family: var(--display); font-weight: 700; margin: 11px 0 5px; }
-  .md-body ul, .md-body ol { padding-inline-start: 22px; margin: 7px 0; }
-  .md-body blockquote { border-inline-start: 3px solid var(--tg); padding: 4px 12px; margin: 8px 0; color: var(--text-soft); background: var(--surface-2); border-radius: 0 7px 7px 0; }
-  .md-body code.inline-code { font-family: var(--mono); font-size: 0.88em; padding: 1px 5px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); }
-  .code-block-wrap { margin: 9px 0; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--console-bg); overflow: hidden; }
-  .code-block-head { display: flex; align-items: center; justify-content: space-between; padding: 5px 10px; background: rgba(255,255,255,0.04); border-bottom: 1px solid rgba(255,255,255,0.08); font-family: var(--mono); font-size: 11px; color: #9db2c6; }
-  .code-block-wrap pre { padding: 11px 13px; overflow-x: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.55; color: #e8f1f8; }
-  .streaming-cursor::after { content: "▋"; margin-inline-start: 2px; color: var(--tg); animation: blink 0.9s steps(2) infinite; }
-  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.15; } }
+  .copy { position: relative; display: inline-flex; }
+  .copy-button { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px; border: 1px solid var(--ink); border-radius: 999px; background: var(--ink); color: var(--on-ink); font-size: 13px; font-weight: 500; }
+  .copy-button:hover { background: var(--ink-hover); }
+  .reply .copy-button, .copy-button.dark { border-color: transparent; background: none; color: var(--text-soft); }
+  .reply .copy-button:hover, .copy-button.dark:hover { background: var(--hover); color: var(--text); }
+  .copy-button.dark { height: 28px; padding: 0 9px; font-size: 12px; }
+  .tip { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 4px 9px; border-radius: 7px; background: var(--ink); color: var(--on-ink); font-size: 12px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity var(--mid), translate var(--mid) var(--ease); translate: 0 4px; }
+  .copy-button.dark + .tip { bottom: auto; top: 0; left: auto; right: calc(100% + 4px); transform: none; }
+  .copy-button[data-copied] + .tip, .copy-button[data-failed] + .tip { opacity: 1; translate: none; }
 
-  /* Copy Button (Modern Web Guidance) */
-  .copy { position: relative; display: inline-flex; align-items: center; }
-  .copy-button {
-    min-inline-size: 28px;
-    min-block-size: 27px;
-    padding: 0 9px;
-    border-radius: 7px;
-    border: 1px solid var(--border-strong);
-    background: var(--surface-2);
-    color: var(--text);
-    font-size: 12px;
-    font-weight: 600;
-  }
-  .copy-button:hover { background: var(--surface-3); }
-  .copy-button.dark { background: rgba(255,255,255,0.09); border-color: rgba(255,255,255,0.16); color: #e8f1f8; min-block-size: 24px; font-size: 11px; padding: 0 8px; }
-  .copy-button[data-copied] { border-color: var(--accent); color: var(--accent); }
-  .tip {
-    position: absolute; inset-block-end: calc(100% + 6px); inset-inline-end: 0;
-    padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600;
-    background: var(--text); color: var(--bg); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.12s;
-  }
-  .copy-button[data-copied] + .tip, .copy-button[data-failed] + .tip { opacity: 1; }
+  /* Progress and composer */
+  .dock { width: 100%; max-width: calc(var(--col) + 48px); margin: 0 auto; padding: 0 24px 20px; flex: none; }
+  .work.is-empty .dock { padding-bottom: 14px; }
+  .progress-strip { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 4px 12px; margin-bottom: 10px; padding: 0 4px 0 6px; font-size: 13px; }
+  .progress-strip { transition: opacity var(--mid), display var(--mid) allow-discrete; }
+  .progress-strip[hidden] { opacity: 0; }
+  @starting-style { .progress-strip:not([hidden]) { opacity: 0; } }
+  .progress-label { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .progress-label::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); flex: none; transition: opacity 0.7s; }
+  .beat .progress-label::before { opacity: 0.25; }
+  .progress-track { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--ink); transform: scaleX(var(--p, 0)); transform-origin: left; transition: transform 0.7s var(--ease); }
+  #progress-time { color: var(--muted); }
+  .composer-box { border: 1px solid var(--border-strong); border-radius: var(--r-l); background: var(--surface); box-shadow: var(--shadow-1); transition: border-color var(--mid); }
+  .composer-box:focus-within { border-color: var(--muted); }
+  .composer-input { display: block; width: 100%; padding: 16px 18px 6px; border: 0; background: none; resize: none; font-size: 15.5px; line-height: 1.6; }
+  .composer-input:focus { outline: none; }
+  .composer-input::placeholder { color: var(--muted); }
+  .composer-foot { display: flex; align-items: center; gap: 6px; padding: 6px 10px 10px; }
+  .bar-group { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .composer-meta { padding: 0 6px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 
-  /* Progress Strip */
-  .progress-strip {
-    padding: 8px 22px; background: var(--surface); border-top: 1px solid var(--border);
-    display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--text-soft); flex-shrink: 0;
-  }
-  .progress-track { flex: 1; max-width: 240px; height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
-  .progress-fill { height: 100%; width: 12%; background: var(--tg); border-radius: 999px; transition: width 0.25s ease; }
+  /* Right rail */
+  .right-rail { min-height: 0; overflow-y: auto; padding: 18px 20px 24px; border-left: 1px solid var(--border); background: var(--bg); }
+  .insp-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; font-size: 13px; font-weight: 600; }
+  .insp-card + .insp-card { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+  .insp-score { margin: 16px 0 14px; font-size: 52px; line-height: 1; font-weight: 600; letter-spacing: -0.045em; }
+  .insp-score small { margin-left: 8px; font-size: 13px; font-weight: 450; letter-spacing: 0; color: var(--muted); }
+  .meter { display: flex; gap: 3px; }
+  .a-grow i { animation: grow var(--slow) var(--ease) backwards; animation-delay: calc(var(--i, 0) * 45ms); transform-origin: left; }
+  .a-grow .det-row { animation: fade var(--slow) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+  .a-grow .det-fill { animation: grow 0.8s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+  .meter i { flex: 1; height: 8px; border-radius: 2px; background: var(--surface-3); }
+  .meter i.g { background: var(--good); }
+  .meter i.y { background: var(--warn); }
+  .meter i.r { background: var(--bad); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 12px 0 0; font-size: 12.5px; color: var(--text-soft); }
+  .legend > span { display: inline-flex; align-items: center; gap: 6px; }
+  .detector-bars { margin-top: 20px; display: flex; flex-direction: column; gap: 13px; }
+  .det-group { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+  .det-top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+  .det-val { color: var(--muted); }
+  .det-val b { font-weight: 600; color: var(--text); }
+  .det-val b.g { color: var(--good); }
+  .det-val b.y { color: var(--warn); }
+  .det-val b.r { color: var(--bad); }
+  .det-bar { position: relative; height: 4px; margin-top: 6px; border-radius: 2px; background: var(--surface-3); }
+  .det-bar::after { content: ""; position: absolute; left: var(--thr); top: -2px; width: 1.5px; height: 8px; background: var(--muted); }
+  .det-fill { transform-origin: left; height: 100%; border-radius: 2px; background: var(--good); }
+  .det-fill.y { background: var(--warn); }
+  .det-fill.r { background: var(--bad); }
+  .det-fill.n { background: var(--muted); }
+  .det-bar.plain::after { display: none; }
+  .det-none { font-size: 13px; color: var(--text-soft); }
+  .repair-box { margin-top: 10px; font-size: 13px; line-height: 1.55; color: var(--text-soft); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; }
+  .preset-btn { height: 36px; border: 1px solid var(--border); border-radius: 10px; background: none; font-size: 13px; }
+  .preset-btn:hover { background: var(--hover); }
+  .preset-btn.active { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 550; }
+  .model-note { font-size: 12.5px; font-weight: 450; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  details > summary.insp-title { cursor: pointer; list-style: none; }
+  details > summary.insp-title::-webkit-details-marker { display: none; }
+  details[open] > summary .i { transform: rotate(180deg); }
+  .adv-body { display: flex; flex-direction: column; gap: 16px; margin-top: 14px; }
+  .ctrl-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .ctrl-field label, .dlg-field label { font-size: 12.5px; color: var(--text-soft); }
+  .ctrl-row { display: flex; justify-content: space-between; font-size: 12.5px; }
+  .ctrl-val { font-weight: 550; }
+  .ctrl-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; align-items: end; }
+  .ctrl-num, .ctrl-textarea, .dlg-field input, .dlg-field select, .dlg-field textarea { width: 100%; height: 36px; padding: 0 11px; border: 1px solid var(--border-strong); border-radius: var(--r-s); background: var(--surface); font-size: 13.5px; }
+  .ctrl-textarea, .dlg-field textarea { height: auto; min-height: 92px; padding: 9px 11px; line-height: 1.5; resize: vertical; }
+  .ctrl-num:focus, .ctrl-textarea:focus, .dlg-field :is(input, select, textarea):focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+  .btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .studio-range { --pos: calc((var(--control-value, 0) - var(--attr-min, 0)) / (var(--attr-max, 1) - var(--attr-min, 0)) * 100%);
+    appearance: none; width: 100%; height: 18px; margin: 0; background: none; cursor: pointer; }
+  .studio-range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--ink) var(--pos), var(--surface-3) var(--pos)); }
+  .studio-range::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -6px; border: 1px solid var(--border-strong); border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.22); }
+  .studio-range::-moz-range-track { height: 4px; border-radius: 2px; background: var(--surface-3); }
+  .studio-range::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--ink); }
+  .studio-range::-moz-range-thumb { width: 15px; height: 15px; border: 1px solid var(--border-strong); border-radius: 50%; background: #fff; }
 
-  /* Telegram Pill Composer */
-  .composer-area { padding: 10px 22px 13px; border-top: 1px solid var(--border); background: var(--surface); flex-shrink: 0; }
-  .composer-box {
-    max-width: 820px; margin: 0 auto;
-    border: 1px solid var(--border-strong); border-radius: 18px;
-    background: var(--paper); padding: 9px 12px 7px;
-    box-shadow: var(--shadow-sm);
-    transition: border-color 0.15s, box-shadow 0.15s;
-  }
-  .composer-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-  .composer-box.hub:focus-within { border-color: var(--tg); box-shadow: 0 0 0 3px var(--tg-soft); }
-  .composer-input { width: 100%; min-height: 44px; max-height: 220px; border: none; background: transparent; resize: none; outline: none; font-size: 14px; line-height: 1.5; }
-  .composer-foot { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
-  .composer-meta { font-size: 11.5px; color: var(--muted); }
+  /* Log */
+  .console-drawer { flex: none; height: 264px; display: flex; flex-direction: column; overflow: hidden; border-top: 1px solid var(--border); background: var(--rail-bg); transition: height var(--mid) var(--ease), opacity var(--mid), display var(--mid) allow-discrete; }
+  .console-drawer[hidden] { height: 0; opacity: 0; }
+  @starting-style { .console-drawer:not([hidden]) { height: 0; opacity: 0; } }
+  .console-head { display: flex; align-items: center; gap: 2px; flex: none; padding: 12px 14px 8px 24px; font-size: 14px; }
+  .console-head strong { margin-right: 14px; font-weight: 600; }
+  .console-filter { height: 28px; padding: 0 11px; border: 0; border-radius: 999px; background: none; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .console-filter:hover { color: var(--text); background: var(--hover); }
+  .console-filter.active { color: var(--text); background: var(--surface-3); }
+  .console-search { width: 180px; min-width: 60px; height: 28px; margin-left: 8px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); font-size: 13px; }
+  .console-body { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 24px 18px; font-size: 13.5px; line-height: 1.45; }
+  .log-row > .log-main { display: grid; grid-template-columns: 58px 20px minmax(0, 1fr) auto 16px; align-items: start; gap: 0 10px; padding: 6px 0; list-style: none; }
+  .log-row > summary { cursor: pointer; }
+  .log-row > summary::-webkit-details-marker { display: none; }
+  .log-ts { color: var(--muted); font-size: 12.5px; line-height: 20px; }
+  /* A thread joins the marks and runs past opened details */
+  .log-row { position: relative; }
+  .log-row::before { content: ""; position: absolute; top: 0; bottom: 0; left: 77.5px; width: 1px; background: var(--border-strong); }
+  .log-row:first-child::before { top: 16px; }
+  .log-row:last-child::before { bottom: auto; height: 16px; }
+  .log-row:only-child::before { display: none; }
+  .log-mark { position: relative; display: grid; justify-items: center; }
+  .log-mark i, .log-mark .i { position: relative; box-sizing: content-box; background: var(--rail-bg); }
+  .log-mark i { width: 7px; height: 7px; margin-top: 3px; border: 4px solid var(--rail-bg); border-radius: 50%; background: var(--muted); background-clip: padding-box; }
+  .log-row .log-mark .i { width: 16px; height: 16px; padding: 2px 0; transform: none; }
+  .log-row.k-o .log-mark { color: var(--good); }
+  .log-row.k-w .log-mark { color: var(--warn); }
+  .log-row.k-e .log-mark, .log-row.k-e .log-msg { color: var(--bad); }
+  .log-msg { line-height: 20px; overflow-wrap: anywhere; }
+  .log-count { color: var(--muted); font-size: 12.5px; line-height: 20px; }
+  .log-row .log-chev { width: 14px; height: 14px; margin-top: 3px; color: var(--muted); opacity: 0; transition: opacity var(--fast), transform var(--mid) var(--ease); }
+  .log-row:hover .log-chev, .log-row[open] .log-chev, .log-row > summary:focus-visible .log-chev { opacity: 1; }
+  .log-raw { margin: 2px 0 8px 98px; padding: 9px 12px; border-radius: var(--r-s); background: var(--surface-3); font: 12px/1.6 var(--mono); color: var(--text-soft); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .log-empty { display: grid; place-items: center; height: 100%; color: var(--muted); }
 
-  /* Console Drawer */
-  .console-drawer { border-top: 1px solid var(--border); background: var(--console-bg); color: var(--console-text); display: flex; flex-direction: column; max-height: 215px; flex-shrink: 0; }
-  .console-head { display: flex; align-items: center; gap: 6px; padding: 6px 12px; background: rgba(255,255,255,0.03); border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 11.5px; }
-  .console-filter { padding: 2px 7px; border-radius: 5px; font-family: var(--mono); font-size: 10.5px; color: #9bb2c7; border: 1px solid transparent; }
-  .console-filter.active { background: rgba(94, 181, 247, 0.18); border-color: rgba(94, 181, 247, 0.42); color: #8ad0ff; }
-  .console-search { height: 24px; padding: 0 8px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: #e8f1f8; font-family: var(--mono); font-size: 11px; width: 150px; }
-  .console-body { flex: 1; overflow-y: auto; padding: 8px 12px; font-family: var(--mono); font-size: 11.5px; line-height: 1.5; }
-  .log-line { display: flex; gap: 8px; padding: 1px 0; }
-  .log-ts { color: #6e8398; flex-shrink: 0; }
-  .log-lvl { font-weight: 700; width: 42px; flex-shrink: 0; }
-  .log-lvl.INFO { color: #5eb5f7; }
-  .log-lvl.WARN, .log-lvl.WARNING { color: #fbbf24; }
-  .log-lvl.ERROR { color: #f87171; }
-  .log-msg { white-space: pre-wrap; word-break: break-word; }
+  /* Settings */
+  dialog { width: min(820px, calc(100vw - 32px)); height: min(640px, calc(100dvh - 32px)); padding: 0; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-2); overflow: hidden; }
+  dialog { opacity: 0; transform: translateY(14px) scale(0.98); transition: opacity var(--mid), transform var(--mid) var(--ease), display var(--mid) allow-discrete, overlay var(--mid) allow-discrete; }
+  dialog[open] { opacity: 1; transform: none; }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.36); opacity: 0; transition: opacity var(--mid), display var(--mid) allow-discrete, overlay var(--mid) allow-discrete; }
+  dialog[open]::backdrop { opacity: 1; }
+  @starting-style {
+    dialog[open] { opacity: 0; transform: translateY(14px) scale(0.98); }
+    dialog[open]::backdrop { opacity: 0; }
+  }
+  .dlg-shell { display: grid; grid-template-columns: 208px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: 100%; }
+  .dlg-nav { grid-row: 1 / -1; display: flex; flex-direction: column; gap: 2px; padding: 20px 12px; background: var(--rail-bg); border-right: 1px solid var(--border); }
+  .dlg-tab:focus-visible { outline-offset: -2px; }
+  .dlg-nav h2 { padding: 0 10px 14px; font-size: 17px; font-weight: 620; letter-spacing: -0.015em; }
+  .dlg-tab { height: 34px; padding: 0 10px; border: 0; border-radius: var(--r-s); background: none; text-align: left; font-size: 13.5px; white-space: nowrap; }
+  .dlg-tab:hover { background: var(--hover); }
+  .dlg-tab[aria-selected="true"] { background: var(--surface-3); font-weight: 550; }
+  .dlg-body { overflow-y: auto; padding: 24px 28px 28px; }
+  .dlg-section h3 { margin-bottom: 10px; font-size: 17px; font-weight: 620; letter-spacing: -0.015em; }
+  .dlg-section h3 span + span { font-weight: 450; color: var(--muted); }
+  .dlg-sub { margin: 26px 0 12px; font-size: 13px; font-weight: 600; }
+  .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .switch-row strong { display: block; font-size: 14px; font-weight: 500; }
+  .switch-row span { font-size: 12.5px; color: var(--muted); }
+  input[type="checkbox"][switch] { appearance: none; position: relative; width: 40px; height: 24px; margin: 0; border-radius: 12px; background: var(--border-strong); cursor: pointer; flex: none; transition: background-color var(--mid); }
+  input[type="checkbox"][switch]::before { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.25); transition: transform var(--mid) var(--ease); }
+  input[type="checkbox"][switch]:checked { background: var(--ink); }
+  input[type="checkbox"][switch]:checked::before { transform: translateX(16px); background: var(--on-ink); }
+  .dlg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; align-items: end; }
+  .dlg-grid.three { grid-template-columns: repeat(3, 1fr); }
+  .dlg-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .dlg-field.wide { grid-column: 1 / -1; }
+  .dlg-section > .btn-row { margin-top: 16px; }
+  .upd-box { padding: 16px 0 0; font-size: 14px; color: var(--text-soft); }
+  .upd-files { margin: 8px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.6; color: var(--text-soft); overflow-wrap: anywhere; }
+  .dlg-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--border); }
 
-  /* Right Inspector */
-  aside.right-rail {
-    background: var(--rail-bg); border-left: 1px solid var(--border);
-    display: flex; flex-direction: column; min-width: 0; overflow-y: auto; padding: 12px; gap: 11px;
-  }
-  .insp-card {
-    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 13px; display: flex; flex-direction: column; gap: 9px; box-shadow: var(--shadow-sm);
-  }
-  .insp-title {
-    font-family: var(--display); font-size: 11.5px; font-weight: 700;
-    letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted);
-    display: flex; align-items: center; justify-content: space-between;
-  }
-  .det-row { display: flex; flex-direction: column; gap: 3px; }
-  .det-top { display: flex; justify-content: space-between; font-size: 11.5px; }
-  .det-name { font-weight: 600; color: var(--text-soft); }
-  .det-val { font-family: var(--mono); font-weight: 700; font-variant-numeric: tabular-nums; }
-  .det-val.g { color: var(--accent); }
-  .det-val.y { color: var(--yellow); }
-  .det-val.r { color: var(--danger); }
-  .det-val.na { color: var(--muted); font-weight: 500; }
-  .det-bar { height: 5px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
-  .det-fill { height: 100%; border-radius: 999px; transition: width 0.3s ease; }
-  .det-fill.g { background: var(--accent); }
-  .det-fill.y { background: var(--yellow); }
-  .det-fill.r { background: var(--danger); }
-
-  .stat-trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .stat-box { padding: 7px 5px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--border); text-align: center; }
-  .stat-box strong { display: block; font-family: var(--mono); font-size: 16px; }
-  .stat-box span { font-size: 10.5px; color: var(--muted); }
-  .repair-box { padding: 9px 10px; border-radius: 9px; background: var(--yellow-bg); border: 1px solid var(--yellow-border); font-size: 11.5px; white-space: pre-wrap; line-height: 1.45; }
-
-  /* Model Control Deck */
-  .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
-  .preset-btn { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); font-size: 11.5px; font-weight: 600; color: var(--text-soft); }
-  .preset-btn:hover { border-color: var(--tg); color: var(--tg); }
-  .preset-btn.active { background: var(--tg-soft); border-color: var(--tg-border); color: var(--tg); }
-  .ctrl-field { display: flex; flex-direction: column; gap: 3px; }
-  .ctrl-row { display: flex; justify-content: space-between; font-size: 12px; }
-  .ctrl-val { font-family: var(--mono); font-size: 11.5px; font-weight: 700; color: var(--tg); }
-  .ctrl-textarea { width: 100%; min-height: 78px; padding: 8px 9px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--paper); font-size: 12px; line-height: 1.45; resize: vertical; }
-  .ctrl-num { width: 100%; height: 30px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--paper); font-family: var(--mono); font-size: 12px; }
-  .ctrl-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-
-  input[type="range"].studio-range {
-    --slider-track-size: 5px; --slider-thumb-size: 15px;
-    --slider-track-color: var(--surface-3); --slider-fill-color: var(--tg); --slider-thumb-color: var(--tg);
-    --slider-progress: calc((var(--control-value, 50) - var(--attr-min, 0)) / (var(--attr-max, 100) - var(--attr-min, 0)) * 100%);
-    appearance: none; inline-size: 100%; block-size: 24px; background: transparent; cursor: pointer;
-  }
-  input[type="range"].studio-range::-webkit-slider-runnable-track {
-    block-size: var(--slider-track-size); border-radius: 999px;
-    background: linear-gradient(to right, var(--slider-fill-color) var(--slider-progress), var(--slider-track-color) var(--slider-progress));
-  }
-  input[type="range"].studio-range::-webkit-slider-thumb {
-    -webkit-appearance: none; appearance: none; inline-size: var(--slider-thumb-size); block-size: var(--slider-thumb-size);
-    margin-block-start: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2);
-    border-radius: 50%; background: var(--slider-thumb-color); border: 2px solid var(--surface); box-shadow: var(--shadow-sm);
-  }
-  input[type="range"].studio-range::-moz-range-track { block-size: var(--slider-track-size); border-radius: 999px; background: var(--slider-track-color); }
-  input[type="range"].studio-range::-moz-range-progress { block-size: var(--slider-track-size); border-radius: 999px; background: var(--slider-fill-color); }
-  input[type="range"].studio-range::-moz-range-thumb { inline-size: var(--slider-thumb-size); block-size: var(--slider-thumb-size); border-radius: 50%; border: 2px solid var(--surface); background: var(--slider-thumb-color); }
-
-  /* Settings <dialog> */
-  dialog#settings-dialog {
-    margin: auto; width: min(880px, 94vw); height: min(700px, 90vh);
-    border: 1px solid var(--border-strong); border-radius: 18px;
-    background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); padding: 0; overflow: hidden;
-  }
-  dialog#settings-dialog::backdrop { background: rgba(6, 12, 20, 0.56); backdrop-filter: blur(6px); }
-  .dlg-shell { display: grid; grid-template-columns: 222px minmax(0, 1fr); grid-template-rows: 1fr auto; height: 100%; }
-  .dlg-nav { grid-row: 1 / 3; background: var(--rail-bg); border-right: 1px solid var(--border); padding: 18px 12px; display: flex; flex-direction: column; gap: 3px; }
-  .dlg-nav h2 { font-family: var(--display); font-size: 14px; font-weight: 700; padding: 0 10px 12px; display: flex; align-items: center; gap: 7px; }
-  .dlg-tab { text-align: left; padding: 8px 10px; border-radius: 9px; font-size: 13px; font-weight: 550; color: var(--muted); }
-  .dlg-tab:hover { background: var(--hover); color: var(--text); }
-  .dlg-tab[aria-selected="true"] { background: var(--surface); color: var(--tg); font-weight: 650; box-shadow: var(--shadow-sm); }
-  .dlg-body { overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
-  .dlg-section h3 { font-family: var(--display); font-size: 16px; font-weight: 720; margin-bottom: 4px; }
-  .dlg-section p.desc { font-size: 12.5px; color: var(--muted); margin-bottom: 12px; }
-  .dlg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(186px, 1fr)); gap: 10px; }
-  .dlg-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
-  .dlg-field label { color: var(--text-soft); font-weight: 600; }
-  .dlg-field input, .dlg-field select, .dlg-field textarea { padding: 7px 9px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--paper); font-size: 12.5px; }
-  .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
-  .switch-row strong { display: block; font-size: 13px; }
-  .switch-row span { font-size: 12px; color: var(--muted); }
-  input[type="checkbox"][switch] { width: 42px; height: 24px; cursor: pointer; accent-color: var(--tg); flex-shrink: 0; }
-  .dlg-foot { padding: 12px 24px; border-top: 1px solid var(--border); background: var(--surface); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .upd-box { padding: 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); font-size: 12.5px; line-height: 1.6; }
-
-  /* Toast */
-  .toast {
-    position: fixed; inset-block-end: 22px; inset-inline-start: 50%; transform: translateX(-50%);
-    padding: 9px 15px; border-radius: 999px; background: var(--text); color: var(--bg);
-    font-size: 12.5px; font-weight: 600; box-shadow: var(--shadow-md);
-    display: flex; align-items: center; gap: 10px; z-index: 90;
-  }
-  .toast button { color: var(--tg); font-weight: 700; text-decoration: underline; }
+  .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 32px); padding: 10px 18px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font-size: 13.5px; box-shadow: var(--shadow-1); }
+  .toast { transition: opacity var(--mid), translate var(--mid) var(--ease), display var(--mid) allow-discrete; }
+  .toast[hidden] { opacity: 0; translate: 0 12px; }
+  @starting-style { .toast:not([hidden]) { opacity: 0; translate: 0 12px; } }
+  .toast button { padding: 0; border: 0; background: none; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .scrim { display: none; opacity: 0; transition: opacity var(--mid), display var(--mid) allow-discrete; }
 
   @media (max-width: 1120px) {
-    .app-shell { grid-template-columns: 240px minmax(0, 1fr) 0; }
-    .app-shell.right-open { grid-template-columns: 240px minmax(0, 1fr) 295px; }
-    .diff-grid { grid-template-columns: 1fr; }
+    .app-shell, .app-shell.right-collapsed { grid-template-columns: 248px minmax(0, 1fr); }
+    .app-shell.left-collapsed, .app-shell.left-collapsed.right-collapsed { grid-template-columns: 0 minmax(0, 1fr); }
+    .left-rail { width: 248px; }
+    .right-rail { display: none; transform: translateX(100%); position: fixed; inset: 0 0 0 auto; width: 312px; z-index: 30; box-shadow: var(--shadow-2); }
+    .right-open .right-rail { display: block; opacity: 1; transform: none; }
+    @starting-style { .right-open .right-rail { transform: translateX(100%); } .right-open .scrim { opacity: 0; } }
+    .right-open .scrim { opacity: 1; display: block; position: fixed; inset: 0; z-index: 25; background: rgba(0, 0, 0, 0.28); }
   }
+  @media (max-width: 760px) {
+    .app-shell, .app-shell.right-collapsed, .app-shell.left-collapsed, .app-shell.left-collapsed.right-collapsed { grid-template-columns: minmax(0, 1fr); }
+    .center-col { grid-column: 1; }
+    .left-rail, .left-collapsed .left-rail { display: none; transform: translateX(-100%); position: fixed; inset: 0 auto 0 0; width: min(288px, 84vw); z-index: 30; box-shadow: var(--shadow-2); }
+    .left-open .left-rail, .left-open.left-collapsed .left-rail { display: flex; opacity: 1; transform: none; }
+    @starting-style { .left-open .left-rail { transform: translateX(-100%); } .left-open .scrim { opacity: 0; } }
+    .left-open .scrim { opacity: 1; display: block; position: fixed; inset: 0; z-index: 25; background: rgba(0, 0, 0, 0.28); }
+    .stream-wrap { padding-inline: 16px; }
+    .dock, .starters { padding-inline: 16px; }
+    .result-card { padding: 16px 16px 14px; }
+    .diff-grid, .dlg-grid.three { grid-template-columns: 1fr; }
+    .composer-meta { display: none; }
+    .quiet-select { max-width: 150px; }
+    .dlg-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+    .dlg-nav { grid-row: auto; flex-direction: row; overflow-x: auto; padding: 12px; border-right: 0; border-bottom: 1px solid var(--border); }
+    .dlg-nav h2 { display: none; }
+    .dlg-body { padding: 20px; }
+    .console-search { display: none; }
+    .console-head { flex-wrap: wrap; row-gap: 6px; padding-inline: 16px 6px; }
+    .console-head strong { order: -3; }
+    .console-head .spacer { order: -2; }
+    #btn-console-copy, #btn-console-clear { order: -1; }
+    .console-head::after { content: ""; order: 0; width: 100%; height: 0; margin-top: -6px; }
+    .console-filter[data-lvl] { order: 1; }
+    .console-body { padding-inline: 16px; }
+    #uncensored-badge { display: none; }
+    .dlg-nav:focus-visible { outline-offset: -2px; }
+  }
+  @media (max-width: 480px) { .dlg-grid { grid-template-columns: 1fr; } .composer-foot .btn { padding: 0 11px; } .quiet-select { max-width: 118px; } }
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
-  }
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    dialog::backdrop { transition: none !important; }
+    details::details-content { transition: none !important; } }
 </style>
 </head>
 <body>
+<svg hidden aria-hidden="true">
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM8 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><path d="M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4 8.2 8.2 0 1 0 20 14.2Z"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 24 24"><path d="M4 5h16v11H4zM9 20h6M12 16v4"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M4 5.5h16v13H4zM9.5 5.5v13"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M4 5.5h16v13H4zM14.5 5.5v13"/></symbol>
+  <symbol id="i-log" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h8"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h10v10H9zM5 15V5h10"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8.2 12.3l2.6 2.6 5-5.4"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7.8v5M12 16.2v.01"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M5 19l.8-3.6L16 5.2a1.7 1.7 0 0 1 2.4 0l.4.4a1.7 1.7 0 0 1 0 2.4L8.6 18.2 5 19Z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l.8 12h8.4L17 7"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1L19 9M19 4.5V9h-4.5"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+</svg>
 
 <div class="app-shell" id="app-shell">
   <!-- LEFT SIDEBAR -->
-  <aside class="left-rail" aria-label="Чаты и навигация">
+  <aside class="left-rail" aria-label="Навигация" data-i18n-aria="railLabel">
     <div class="rail-head">
       <div class="brand-row">
-        <svg class="brand-svg" viewBox="0 0 128 128" aria-hidden="true">
-          <defs>
-            <linearGradient id="vb-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#2AABEE"/><stop offset="100%" stop-color="#1E88E5"/>
-            </linearGradient>
-          </defs>
-          <rect x="0" y="0" width="128" height="128" rx="28" fill="url(#vb-bg)"/>
-          <path d="M31 39.5c0-3.2 2.6-5.5 5.8-5.5h8.2c2.5 0 4.8 1.6 5.6 4l13.4 39.6L77.4 38c.8-2.4 3.1-4 5.6-4h8.2c3.2 0 5.8 2.3 5.8 5.5 0 .9-.2 1.8-.5 2.7l-24.2 54.4c-1.1 2.5-3.6 4.1-6.3 4.1h-4c-2.7 0-5.2-1.6-6.3-4.1L31.5 42.2c-.3-.9-.5-1.8-.5-2.7Z" fill="#FFFFFF"/>
-          <circle cx="94" cy="92" r="11" fill="#34D399"/>
-          <path d="M89.3 92.2l3.1 3.1 6.3-6.5" fill="none" stroke="#06281C" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <div class="brand-meta">
-          <div class="brand-title-line">
-            <span class="brand-name">Verba</span>
-            <span class="ver-chip tabular" id="app-version">v2.1.0</span>
-          </div>
-          <div class="brand-sub">
-            <span class="status-dot" id="ollama-dot"></span>
-            <span id="ollama-status-text">Ollama…</span>
-            <span>·</span>
-            <span id="sync-status-text">Sync</span>
-          </div>
-        </div>
+        <svg class="brand-svg" viewBox="0 0 128 128" aria-hidden="true"><rect width="128" height="128" rx="30"/><path d="M31 39.5c0-3.2 2.6-5.5 5.8-5.5h8.2c2.5 0 4.8 1.6 5.6 4l13.4 39.6L77.4 38c.8-2.4 3.1-4 5.6-4h8.2c3.2 0 5.8 2.3 5.8 5.5 0 .9-.2 1.8-.5 2.7l-24.2 54.4c-1.1 2.5-3.6 4.1-6.3 4.1h-4c-2.7 0-5.2-1.6-6.3-4.1L31.5 42.2c-.3-.9-.5-1.8-.5-2.7Z"/></svg>
+        <span class="brand-name">Verba</span>
+        <span class="ver-chip tabular" id="app-version">v__VERSION__</span>
       </div>
-
-      <div class="mode-switch" role="tablist" aria-label="Режим работы">
-        <button type="button" class="mode-btn active" data-mode="humanizer" id="mode-btn-humanizer" role="tab" aria-selected="true">
-          <span>✦</span><span data-i18n="modeHumanizer">Хьюманайзер</span>
-          <span class="mode-count tabular" id="count-humanizer">0</span>
-        </button>
-        <button type="button" class="mode-btn" data-mode="chat" id="mode-btn-chat" role="tab" aria-selected="false">
-          <span>◈</span><span data-i18n="modeChat">Чат AI</span>
-          <span class="mode-count tabular" id="count-chat">0</span>
-        </button>
+      <div class="mode-switch" role="tablist" aria-label="Режим работы" data-i18n-aria="modeLabel">
+        <button type="button" class="mode-btn active" data-mode="humanizer" id="mode-btn-humanizer" role="tab" aria-selected="true" data-i18n="modeHumanizer">Хьюманайзер</button>
+        <button type="button" class="mode-btn" data-mode="chat" id="mode-btn-chat" role="tab" aria-selected="false" data-i18n="modeChat">Чат</button>
       </div>
-
-      <div class="rail-actions-row">
-        <input type="search" class="chat-search" id="chat-search" placeholder="Поиск чатов…" aria-label="Поиск чатов">
-        <button type="button" class="new-chat-circle" id="btn-new-chat" title="Новый чат">+</button>
+      <div>
+        <button type="button" class="rail-line" id="btn-new-chat"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span id="new-label">Новый текст</span></button>
+        <div class="search-line"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input type="search" class="chat-search" id="chat-search" placeholder="Поиск…" aria-label="Поиск…" data-i18n-ph="search" data-i18n-aria="search"></div>
       </div>
     </div>
 
     <div class="chat-list" id="chat-list"></div>
 
     <div class="rail-foot">
+      <button type="button" class="rail-line" id="btn-open-settings"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg><span data-i18n="settingsBtn">Настройки</span></button>
+      <button type="button" class="rail-line" id="btn-update-quick"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg><span data-i18n="updatesBtn">Обновления</span><span class="spacer"></span><span class="pill tabular" id="upd-chip" hidden></span></button>
+      <button type="button" class="rail-line" id="btn-theme-cycle"><svg class="i" aria-hidden="true"><use id="theme-icon" href="#i-screen"/></svg><span id="theme-label">Тема: авто</span></button>
       <div class="rail-foot-row">
-        <button type="button" class="rail-btn" id="btn-open-settings" title="Настройки (Cmd+,)">⚙ Настройки</button>
-        <button type="button" class="rail-btn" id="btn-update-quick" title="Проверить обновления GitHub">↻ GitHub</button>
-        <button type="button" class="rail-btn" id="btn-check-status" style="flex:0.65" title="Проверить 9/9 детекторов">9/9</button>
-      </div>
-      <div class="rail-foot-row">
-        <button type="button" class="rail-btn" id="btn-theme-cycle" title="Тема (Авто = как в системе)">◐ Auto (ПК)</button>
-        <select class="lang-select" id="ui-lang-select" aria-label="Язык интерфейса" style="flex:0.75">
+        <button type="button" class="rail-line" id="btn-check-status" title="Проверить готовность к работе" data-i18n-title="checkTitle"><span class="status-dot" id="ollama-dot"></span><span id="ollama-status-text">Подключение…</span></button>
+        <select class="quiet-select" id="ui-lang-select" aria-label="Язык интерфейса" data-i18n-aria="uiLang">
           <option value="ru">RU</option>
           <option value="en">EN</option>
           <option value="uk">UK</option>
@@ -941,283 +592,263 @@ try {
   <!-- CENTER CANVAS -->
   <main class="center-col">
     <header class="canvas-bar">
-      <button type="button" class="icon-toggle" id="btn-toggle-left" aria-label="Показать или скрыть чаты">☰</button>
-      <input type="text" class="thread-title-input" id="thread-title" value="Новый хьюманайзер" aria-label="Название чата">
-      <span class="pill ok" id="canvas-mode-pill" style="flex-shrink:0">✦ 9 детекторов</span>
-      <span class="pill" id="speed-pill" hidden>0 tok/s</span>
-
-      <div id="bar-hum-controls" style="display:flex;align-items:center;gap:6px;flex-shrink:0">
-        <select class="lang-select" id="text-lang" aria-label="Язык текста">
-          <option value="auto">Авто</option>
-          <option value="en">EN</option>
-          <option value="ru">RU</option>
-          <option value="uk">UK</option>
-        </select>
-        <span class="pill" id="profile-pill">Синхронно</span>
-      </div>
-
-      <div id="bar-chat-controls" style="display:flex;align-items:center;gap:6px;min-width:0;flex-shrink:1" hidden>
-        <select class="model-select" id="chat-model-select" aria-label="Модель Ollama"></select>
-        <span class="pill hub" id="uncensored-badge" style="flex-shrink:0" hidden>Uncensored</span>
-      </div>
-
-      <button type="button" class="btn sm" id="btn-toggle-console" style="flex-shrink:0">
-        <span>Консоль</span>
-        <span class="pill warn" id="console-err-badge" style="height:17px;padding:0 5px;font-size:10px" hidden>0</span>
-      </button>
-      <button type="button" class="icon-toggle" id="btn-toggle-right" aria-label="Показать или скрыть инспектор">◧</button>
+      <button type="button" class="icon-toggle" id="btn-toggle-left" title="Показать или скрыть список" aria-label="Показать или скрыть список" data-i18n-title="toggleLeft" data-i18n-aria="toggleLeft"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg></button>
+      <input type="text" class="thread-title-input" id="thread-title" value="" aria-label="Название" data-i18n-aria="titleLabel">
+      <span class="pill tabular" id="speed-pill" hidden></span>
+      <button type="button" class="icon-toggle" id="btn-toggle-console" title="Журнал" aria-label="Журнал" data-i18n-title="journal" data-i18n-aria="journal"><svg class="i" aria-hidden="true"><use href="#i-log"/></svg><span class="err-badge tabular" id="console-err-badge" hidden>0</span></button>
+      <button type="button" class="icon-toggle" id="btn-toggle-right" title="Показать или скрыть панель" aria-label="Показать или скрыть панель" data-i18n-title="toggleRight" data-i18n-aria="toggleRight"><svg class="i" aria-hidden="true"><use href="#i-right"/></svg></button>
     </header>
 
-    <!-- Non-intrusive GitHub Auto-Update Banner -->
     <div class="update-banner" id="update-banner" hidden>
-      <span id="update-banner-text">Доступно обновление</span>
+      <span id="update-banner-text"></span>
       <div class="spacer"></div>
-      <button type="button" class="btn sm tg-primary" id="btn-banner-action">Обновить</button>
-      <button type="button" class="btn sm" id="btn-banner-dismiss">Позже</button>
+      <button type="button" class="btn sm quiet" id="btn-banner-dismiss" data-i18n="later">Позже</button>
+      <button type="button" class="btn sm primary" id="btn-banner-action">Обновить</button>
     </div>
+    <div id="notices" role="status"></div>
 
-    <div class="stream-wrap" id="stream-wrap">
-      <div class="stream-inner" id="stream-inner"></div>
-    </div>
+    <div class="work" id="work">
+      <div class="stream-wrap" id="stream-wrap">
+        <div class="stream-inner" id="stream-inner"></div>
+      </div>
 
-    <div class="progress-strip" id="progress-strip" hidden>
-      <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
-      <span id="progress-text">Выполняется…</span>
-      <div class="spacer"></div>
-      <button type="button" class="btn sm danger" id="btn-cancel-strip">Отмена</button>
-    </div>
-
-    <div class="composer-area">
-      <div class="composer-box" id="composer-box">
-        <textarea class="composer-input" id="composer-input" rows="2" placeholder="Вставьте текст для хьюманизации и проверки 9 детекторами… (⌘/Ctrl + Enter)"></textarea>
-        <div class="composer-foot">
-          <span class="composer-meta tabular" id="composer-meta">0 слов · 0 симв.</span>
-          <div class="spacer"></div>
-          <button type="button" class="btn sm" id="btn-hum-check">Только проверить</button>
-          <button type="button" class="btn sm" id="btn-chat-clear" hidden>Очистить диалог</button>
-          <button type="button" class="btn sm danger" id="btn-stop" hidden>Стоп</button>
-          <button type="button" class="btn primary" id="btn-send">✦ Хьюманизировать</button>
+      <div class="dock">
+        <div class="progress-strip" id="progress-strip" role="status" hidden>
+          <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+          <span class="progress-label" id="progress-text"></span>
+          <span class="tabular" id="progress-time" aria-hidden="true"></span>
+          <button type="button" class="btn sm quiet" id="btn-cancel-strip" data-i18n="cancel">Отмена</button>
+        </div>
+        <div class="composer-box" id="composer-box">
+          <textarea class="composer-input" id="composer-input" rows="2" placeholder="Вставьте или введите текст…"></textarea>
+          <div class="composer-foot">
+            <div class="bar-group" id="bar-hum-controls">
+              <select class="quiet-select" id="text-lang" aria-label="Язык текста" data-i18n-aria="textLang">
+                <option value="auto" data-i18n="langAuto">Язык: авто</option>
+                <option value="en">English</option>
+                <option value="ru">Русский</option>
+                <option value="uk">Українська</option>
+              </select>
+            </div>
+            <div class="bar-group" id="bar-chat-controls" hidden>
+              <select class="quiet-select" id="chat-model-select" aria-label="Модель" data-i18n-aria="model"></select>
+              <span class="pill" id="uncensored-badge" data-i18n="noFilters" hidden>Без фильтров</span>
+            </div>
+            <span class="composer-meta tabular" id="composer-meta"></span>
+            <div class="spacer"></div>
+            <button type="button" class="btn sm quiet" id="btn-hum-check" data-i18n="onlyCheck">Только проверить</button>
+            <button type="button" class="btn sm quiet" id="btn-chat-clear" data-i18n="clearChat" hidden>Очистить чат</button>
+            <button type="button" class="btn primary" id="btn-send">Обработать</button>
+          </div>
         </div>
       </div>
+      <div class="starters" id="starters" hidden></div>
     </div>
 
-    <section class="console-drawer" id="console-drawer" hidden aria-label="Консоль диагностики">
+    <section class="console-drawer" id="console-drawer" hidden aria-label="Журнал" data-i18n-aria="journal">
       <div class="console-head">
-        <strong style="margin-right:4px">CONSOLE</strong>
-        <button type="button" class="console-filter active" data-lvl="ALL">ALL</button>
-        <button type="button" class="console-filter" data-lvl="INFO">INFO</button>
-        <button type="button" class="console-filter" data-lvl="WARN">WARN</button>
-        <button type="button" class="console-filter" data-lvl="ERROR">ERR</button>
-        <input type="search" class="console-search" id="console-search" placeholder="Фильтр логов…" aria-label="Фильтр логов">
+        <strong data-i18n="journal">Журнал</strong>
+        <button type="button" class="console-filter active" data-lvl="ALL" data-i18n="fAll">Все</button>
+        <button type="button" class="console-filter" data-lvl="WARN" data-i18n="fWarn">Предупреждения</button>
+        <button type="button" class="console-filter" data-lvl="ERROR" data-i18n="fErr">Ошибки</button>
+        <input type="search" class="console-search" id="console-search" placeholder="Поиск в журнале…" aria-label="Поиск в журнале…" data-i18n-ph="journalSearch" data-i18n-aria="journalSearch">
         <div class="spacer"></div>
-        <button type="button" class="console-filter" id="btn-console-copy">Копировать</button>
-        <button type="button" class="console-filter" id="btn-console-clear">Очистить</button>
+        <button type="button" class="console-filter" id="btn-console-copy" data-i18n="copy">Копировать</button>
+        <button type="button" class="console-filter" id="btn-console-clear" data-i18n="clear">Очистить</button>
       </div>
       <div class="console-body" id="console-body"></div>
     </section>
   </main>
 
   <!-- RIGHT INSPECTOR -->
-  <aside class="right-rail" aria-label="Инспектор и параметры">
-    <div id="insp-humanizer" style="display:flex;flex-direction:column;gap:11px">
+  <aside class="right-rail" aria-label="Оценки и параметры" data-i18n-aria="inspector">
+    <div id="insp-humanizer">
       <div class="insp-card">
-        <div class="insp-title">
-          <span>9-Детекторный Шлюз</span>
-          <span class="pill" id="insp-verdict-pill">Ожидание</span>
+        <div class="insp-title"><span data-i18n="detectors">Детекторы</span><span class="pill" id="insp-verdict-pill" hidden></span></div>
+        <div id="insp-summary" hidden>
+          <div class="insp-score tabular"><span id="insp-score"></span><small data-i18n="ai">ИИ</small></div>
+          <div class="meter" id="insp-meter" aria-hidden="true"></div>
+          <div class="legend">
+            <span><i class="dot green"></i><span data-i18n="stClean">В норме</span><b class="tabular" id="stat-green">0</b></span>
+            <span><i class="dot yellow"></i><span data-i18n="stDoubt">Выше нормы</span><b class="tabular" id="stat-yellow">0</b></span>
+            <span><i class="dot red"></i><span data-i18n="stBad">Много ИИ</span><b class="tabular" id="stat-red">0</b></span>
+          </div>
         </div>
-        <div class="stat-trio">
-          <div class="stat-box"><strong class="tabular" id="stat-green" style="color:var(--accent)">0</strong><span>Зелёных</span></div>
-          <div class="stat-box"><strong class="tabular" id="stat-yellow" style="color:var(--yellow)">0</strong><span>Жёлтых</span></div>
-          <div class="stat-box"><strong class="tabular" id="stat-red" style="color:var(--danger)">0</strong><span>Красных</span></div>
-        </div>
-        <div id="detector-bars" style="display:flex;flex-direction:column;gap:8px"></div>
+        <div class="detector-bars" id="detector-bars"></div>
       </div>
-
       <div class="insp-card" id="insp-repair-card" hidden>
-        <div class="insp-title">
-          <span>Инструкции для фикса</span>
-          <button type="button" class="btn sm" id="btn-copy-repair">Копировать</button>
-        </div>
+        <div class="insp-title"><span data-i18n="advice">Рекомендации</span><button type="button" class="icon-btn-sm" id="btn-copy-repair" title="Копировать" aria-label="Копировать" data-i18n-title="copy" data-i18n-aria="copy"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg></button></div>
         <div class="repair-box" id="insp-repair-text"></div>
-      </div>
-
-      <div class="insp-card">
-        <div class="insp-title"><span>Защита качества</span></div>
-        <div style="font-size:12px;color:var(--muted);line-height:1.5">
-          • 100% офлайн: ни байта в облако.<br>
-          • 9 локальных детекторов, включая <b>SuperAnnotate RAID</b> и <b>Fast-DetectGPT</b> (уровень ZeroGPT/GPTZero).<br>
-          • Тема автоматически повторяет тему ПК (светлая / тёмная).
-        </div>
       </div>
     </div>
 
-    <div id="insp-chat" style="display:flex;flex-direction:column;gap:11px" hidden>
+    <div id="insp-chat" hidden>
       <div class="insp-card">
-        <div class="insp-title">
-          <span>Пресеты поведения</span>
-          <span class="pill hub" id="deck-model-short">dolphin3:8b</span>
-        </div>
+        <div class="insp-title"><span data-i18n="style">Стиль ответов</span></div>
         <div class="preset-grid">
-          <button type="button" class="preset-btn active" data-preset="uncensored">Uncensored</button>
-          <button type="button" class="preset-btn" data-preset="creative">Творческий</button>
-          <button type="button" class="preset-btn" data-preset="code">Точный / Код</button>
-          <button type="button" class="preset-btn" data-preset="analyst">Аналитик</button>
-        </div>
-        <div class="ctrl-field">
-          <label for="deck-system" style="font-size:12px;color:var(--text-soft);font-weight:500">System Prompt</label>
-          <textarea class="ctrl-textarea" id="deck-system"></textarea>
+          <button type="button" class="preset-btn active" data-preset="uncensored" data-i18n="stFree">Свободный</button>
+          <button type="button" class="preset-btn" data-preset="creative" data-i18n="stCreative">Творческий</button>
+          <button type="button" class="preset-btn" data-preset="code" data-i18n="stExact">Точный</button>
+          <button type="button" class="preset-btn" data-preset="analyst" data-i18n="stAnalyst">Аналитик</button>
         </div>
       </div>
-
       <div class="insp-card">
-        <div class="insp-title"><span>Sampling &amp; Контекст</span></div>
+        <div class="insp-title"><span data-i18n="model">Модель</span><span class="model-note" id="deck-model-short"></span></div>
+      </div>
+      <details class="insp-card">
+        <summary class="insp-title"><span data-i18n="advanced">Расширенные настройки</span><svg class="i" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+        <div class="adv-body">
         <div class="ctrl-field">
-          <div class="ctrl-row"><label for="deck-temp">Temperature</label><span class="ctrl-val tabular" id="val-temp">0.80</span></div>
+          <label for="deck-system" data-i18n="sysPrompt">Инструкция для модели</label>
+          <textarea class="ctrl-textarea" id="deck-system"></textarea>
+        </div>
+        <div class="ctrl-field">
+          <div class="ctrl-row"><label for="deck-temp" title="Temperature" data-i18n="temp">Свобода ответов</label><span class="ctrl-val tabular" id="val-temp">0.80</span></div>
           <input type="range" class="studio-range" id="deck-temp" min="0" max="2" step="0.05" value="0.8">
         </div>
         <div class="ctrl-field">
-          <div class="ctrl-row"><label for="deck-top-p">Top-P</label><span class="ctrl-val tabular" id="val-top-p">0.92</span></div>
+          <div class="ctrl-row"><label for="deck-top-p" title="Top-P" data-i18n="topP">Разнообразие слов</label><span class="ctrl-val tabular" id="val-top-p">0.92</span></div>
           <input type="range" class="studio-range" id="deck-top-p" min="0.05" max="1" step="0.01" value="0.92">
         </div>
         <div class="ctrl-field">
-          <div class="ctrl-row"><label for="deck-top-k">Top-K</label><span class="ctrl-val tabular" id="val-top-k">40</span></div>
+          <div class="ctrl-row"><label for="deck-top-k" title="Top-K" data-i18n="topK">Слов на выбор</label><span class="ctrl-val tabular" id="val-top-k">40</span></div>
           <input type="range" class="studio-range" id="deck-top-k" min="0" max="200" step="1" value="40">
         </div>
         <div class="ctrl-field">
-          <div class="ctrl-row"><label for="deck-min-p">Min-P</label><span class="ctrl-val tabular" id="val-min-p">0.05</span></div>
+          <div class="ctrl-row"><label for="deck-min-p" title="Min-P" data-i18n="minP">Отсев редких слов</label><span class="ctrl-val tabular" id="val-min-p">0.05</span></div>
           <input type="range" class="studio-range" id="deck-min-p" min="0" max="1" step="0.01" value="0.05">
         </div>
         <div class="ctrl-field">
-          <div class="ctrl-row"><label for="deck-rep">Repeat Penalty</label><span class="ctrl-val tabular" id="val-rep">1.08</span></div>
+          <div class="ctrl-row"><label for="deck-rep" title="Repeat penalty" data-i18n="repPen">Штраф за повторы</label><span class="ctrl-val tabular" id="val-rep">1.08</span></div>
           <input type="range" class="studio-range" id="deck-rep" min="0.8" max="2" step="0.01" value="1.08">
         </div>
         <div class="ctrl-grid-2">
-          <div class="ctrl-field"><label for="deck-ctx" style="font-size:11px;color:var(--muted)">num_ctx</label><input type="number" class="ctrl-num" id="deck-ctx" min="1024" max="32768" step="512" value="8192"></div>
-          <div class="ctrl-field"><label for="deck-pred" style="font-size:11px;color:var(--muted)">num_predict</label><input type="number" class="ctrl-num" id="deck-pred" min="64" max="8192" step="64" value="2048"></div>
+          <div class="ctrl-field"><label for="deck-ctx" title="Context size" data-i18n="ctx">Память разговора</label><input type="number" class="ctrl-num" id="deck-ctx" min="1024" max="32768" step="512" value="8192"></div>
+          <div class="ctrl-field"><label for="deck-pred" data-i18n="maxLen">Длина ответа</label><input type="number" class="ctrl-num" id="deck-pred" min="64" max="8192" step="64" value="2048"></div>
+          <div class="ctrl-field"><label for="deck-seed" title="Seed" data-i18n="seed">Повторяемость (0: случайно)</label><input type="number" class="ctrl-num" id="deck-seed" min="0" max="2147483647" value="0"></div>
+          <div class="ctrl-field"><label for="deck-keep" data-i18n="keep">Держать в памяти</label><input type="text" class="ctrl-num" id="deck-keep" value="5m"></div>
         </div>
-        <div class="ctrl-grid-2">
-          <div class="ctrl-field"><label for="deck-seed" style="font-size:11px;color:var(--muted)">Seed (0=rand)</label><input type="number" class="ctrl-num" id="deck-seed" min="0" max="2147483647" value="0"></div>
-          <div class="ctrl-field"><label for="deck-keep" style="font-size:11px;color:var(--muted)">Keep-Alive</label><input type="text" class="ctrl-num" id="deck-keep" value="5m"></div>
+        <div class="btn-row">
+          <button type="button" class="btn sm" id="btn-deck-save" data-i18n="saveDefault">Сохранить по умолчанию</button>
+          <button type="button" class="btn sm quiet" id="btn-deck-reset" data-i18n="reset">Сбросить</button>
         </div>
-        <div style="display:flex;gap:6px;margin-top:4px">
-          <button type="button" class="btn sm tg-primary" id="btn-deck-save" style="flex:1">Сохранить дефолт</button>
-          <button type="button" class="btn sm" id="btn-deck-reset">Сброс</button>
         </div>
-      </div>
+      </details>
     </div>
   </aside>
+  <div class="scrim" id="scrim"></div>
 </div>
 
 <!-- SETTINGS DIALOG -->
-<dialog id="settings-dialog" aria-label="Настройки Verba">
+<dialog id="settings-dialog" aria-label="Настройки" data-i18n-aria="settings">
   <div class="dlg-shell">
-    <nav class="dlg-nav" role="tablist" aria-label="Разделы настроек">
-      <h2>⚙ Verba Settings</h2>
-      <button type="button" class="dlg-tab" role="tab" data-pane="sync" aria-selected="true">Синхронизация</button>
-      <button type="button" class="dlg-tab" role="tab" data-pane="hum" aria-selected="false">Хьюманайзер (9 дет.)</button>
-      <button type="button" class="dlg-tab" role="tab" data-pane="hub" aria-selected="false">Локальный Чат AI</button>
-      <button type="button" class="dlg-tab" role="tab" data-pane="upd" aria-selected="false">Обновления GitHub</button>
-      <button type="button" class="dlg-tab" role="tab" data-pane="sys" aria-selected="false">Вид и Система</button>
+    <nav class="dlg-nav" role="tablist" aria-label="Разделы настроек" data-i18n-aria="sections">
+      <h2 data-i18n="settings">Настройки</h2>
+      <button type="button" class="dlg-tab" role="tab" data-pane="sync" aria-selected="true" data-i18n="profiles">Профили</button>
+      <button type="button" class="dlg-tab" role="tab" data-pane="hum" aria-selected="false" data-i18n="modeHumanizer">Хьюманайзер</button>
+      <button type="button" class="dlg-tab" role="tab" data-pane="hub" aria-selected="false" data-i18n="modeChat">Чат</button>
+      <button type="button" class="dlg-tab" role="tab" data-pane="upd" aria-selected="false" data-i18n="updates">Обновления</button>
+      <button type="button" class="dlg-tab" role="tab" data-pane="sys" aria-selected="false" data-i18n="look">Внешний вид</button>
     </nav>
 
     <div class="dlg-body">
       <div class="dlg-section" data-pane-body="sync">
-        <h3>Синхронизация Чат ↔ AI (MCP)</h3>
-        <p class="desc">При включении локальный чат и подключённые AI-клиенты используют одинаковые пороги и параметры. При выключении настраиваются раздельно.</p>
+        <h3 data-i18n="profiles">Профили</h3>
         <div class="switch-row">
-          <div><strong>Синхронизировать настройки</strong><span>Автоматически зеркалирует изменения между Чатом и MCP</span></div>
+          <div><strong data-i18n="syncName">Общие настройки</strong><span data-i18n="syncDesc">Одинаковые параметры для окна Verba и других программ</span></div>
           <input type="checkbox" id="cfg-sync" switch checked>
         </div>
-        <div id="profile-bar" style="margin-top:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap" hidden>
-          <button type="button" class="btn sm" id="tab-prof-chat">Профиль Чата</button>
-          <button type="button" class="btn sm" id="tab-prof-mcp">Профиль AI (MCP)</button>
+        <div class="btn-row" id="profile-bar" hidden>
+          <button type="button" class="btn sm" id="tab-prof-chat" data-i18n="profWin">В окне Verba</button>
+          <button type="button" class="btn sm" id="tab-prof-mcp" data-i18n="profMcp">Для других программ</button>
           <div class="spacer"></div>
-          <button type="button" class="btn sm" id="btn-copy-chat-to-mcp">Чат → MCP</button>
-          <button type="button" class="btn sm" id="btn-copy-mcp-to-chat">MCP → Чат</button>
+          <button type="button" class="btn sm" id="btn-copy-chat-to-mcp" data-i18n="copyToMcp">Передать в другие программы</button>
+          <button type="button" class="btn sm" id="btn-copy-mcp-to-chat" data-i18n="copyFromMcp">Взять из других программ</button>
         </div>
       </div>
 
       <div class="dlg-section" data-pane-body="hum" hidden>
-        <h3>9-Детекторный Шлюз (<span id="editing-prof-label">Чат</span>)</h3>
-        <p class="desc">Тонкая настройка волн и порогов ZeroGPT / GPTZero-двойников.</p>
-        <div class="switch-row" style="margin-bottom:10px">
-          <div><strong>Strict Paraphrase Gate</strong><span>Требует прохождения SuperAnnotate, MAGE, ModernBERT-8K, RADAR и Fast-DetectGPT</span></div>
+        <h3><span data-i18n="modeHumanizer">Хьюманайзер</span><span id="editing-prof-label"></span></h3>
+        <div class="switch-row">
+          <div><strong data-i18n="strict">Строгая проверка</strong><span data-i18n="strictDesc">Дополнительно учитывает признаки перефразирования</span></div>
           <input type="checkbox" id="cfg-strict-gate" switch checked>
         </div>
-        <div class="switch-row" style="margin-bottom:14px">
-          <div><strong>Авто-ремонт жёлтого статуса</strong><span>Повторные волны со свежими seed до зелёного результата</span></div>
+        <div class="switch-row">
+          <div><strong data-i18n="autoFix">Автоматическая доработка</strong><span data-i18n="autoFixDesc">Повторяет обработку, если проверка не пройдена</span></div>
           <input type="checkbox" id="cfg-auto-repair" switch checked>
         </div>
+        <h4 class="dlg-sub" data-i18n="secProc">Обработка</h4>
         <div class="dlg-grid">
-          <div class="dlg-field"><label for="cfg-hip-rounds">EN раундов (HIP)</label><input type="number" id="cfg-hip-rounds" min="3" max="8"></div>
-          <div class="dlg-field"><label for="cfg-hip-wave">Траекторий в волне</label><input type="number" id="cfg-hip-wave" min="1" max="4"></div>
-          <div class="dlg-field"><label for="cfg-hip-max-waves">Макс. волн EN</label><input type="number" id="cfg-hip-max-waves" min="1" max="10"></div>
-          <div class="dlg-field"><label for="cfg-repair-rounds">Раундов авто-фикса</label><input type="number" id="cfg-repair-rounds" min="0" max="5"></div>
-          <div class="dlg-field"><label for="cfg-t-desk">Desklib %</label><input type="number" id="cfg-t-desk" min="0" max="100"></div>
-          <div class="dlg-field"><label for="cfg-t-rm">RAID+MAGE %</label><input type="number" id="cfg-t-rm" min="0" max="100"></div>
-          <div class="dlg-field"><label for="cfg-t-sa">SuperAnnotate RAID %</label><input type="number" id="cfg-t-sa" min="0" max="100"></div>
-          <div class="dlg-field"><label for="cfg-t-mage">MAGE Longformer %</label><input type="number" id="cfg-t-mage" min="0" max="100"></div>
-          <div class="dlg-field"><label for="cfg-t-radar">RADAR %</label><input type="number" id="cfg-t-radar" min="0" max="100"></div>
-          <div class="dlg-field"><label for="cfg-t-mb">ModernBERT-8K %</label><input type="number" id="cfg-t-mb" min="0" max="100"></div>
-          <div class="dlg-field"><label for="cfg-t-rob">RoBERTa EN %</label><input type="number" id="cfg-t-rob" min="0" max="100"></div>
-          <div class="dlg-field"><label for="cfg-t-fdg">Fast-DetectGPT %</label><input type="number" id="cfg-t-fdg" min="0" max="100"></div>
-          <div class="dlg-field"><label for="cfg-t-ru">RU/UK %</label><input type="number" id="cfg-t-ru" min="0" max="100"></div>
-          <div class="dlg-field"><label for="cfg-cv">Целевой CV</label><input type="number" id="cfg-cv" min="0.15" max="0.6" step="0.01"></div>
-          <div class="dlg-field"><label for="cfg-max-w">Макс. слов/предл.</label><input type="number" id="cfg-max-w" min="24" max="60"></div>
-          <div class="dlg-field"><label for="cfg-ollama-url">Ollama URL</label><input type="text" id="cfg-ollama-url"></div>
+          <div class="dlg-field"><label for="cfg-hip-rounds" data-i18n="hipRounds">Проходов на текст (EN)</label><input type="number" id="cfg-hip-rounds" min="3" max="8"></div>
+          <div class="dlg-field"><label for="cfg-hip-wave" data-i18n="hipWave">Вариантов за попытку (EN)</label><input type="number" id="cfg-hip-wave" min="1" max="4"></div>
+          <div class="dlg-field"><label for="cfg-hip-max-waves" data-i18n="hipMax">Попыток, не более (EN)</label><input type="number" id="cfg-hip-max-waves" min="1" max="10"></div>
+          <div class="dlg-field"><label for="cfg-repair-rounds" data-i18n="repairRounds">Циклов доработки</label><input type="number" id="cfg-repair-rounds" min="0" max="5"></div>
+          <div class="dlg-field" hidden><label for="cfg-cv" data-i18n="cv">Разнообразие длины предложений</label><input type="number" id="cfg-cv" min="0.15" max="0.6" step="0.01"></div>
+          <div class="dlg-field"><label for="cfg-max-w" data-i18n="maxW">Слов в предложении, не более</label><input type="number" id="cfg-max-w" min="24" max="60"></div>
+        </div>
+        <h4 class="dlg-sub" data-i18n="secLimits">Допустимый результат детекторов, %</h4>
+        <div class="dlg-grid three">
+          <div class="dlg-field"><label for="cfg-t-desk">Desklib</label><input type="number" id="cfg-t-desk" min="0" max="100"></div>
+          <div class="dlg-field"><label for="cfg-t-rm">RAID+MAGE</label><input type="number" id="cfg-t-rm" min="0" max="100"></div>
+          <div class="dlg-field"><label for="cfg-t-sa">SuperAnnotate</label><input type="number" id="cfg-t-sa" min="0" max="100"></div>
+          <div class="dlg-field" hidden><label for="cfg-t-mage">MAGE</label><input type="number" id="cfg-t-mage" min="0" max="100"></div>
+          <div class="dlg-field"><label for="cfg-t-radar">RADAR</label><input type="number" id="cfg-t-radar" min="0" max="100"></div>
+          <div class="dlg-field"><label for="cfg-t-mb">ModernBERT</label><input type="number" id="cfg-t-mb" min="0" max="100"></div>
+          <div class="dlg-field"><label for="cfg-t-rob">RoBERTa</label><input type="number" id="cfg-t-rob" min="0" max="100"></div>
+          <div class="dlg-field" hidden><label for="cfg-t-fdg">Fast-DetectGPT</label><input type="number" id="cfg-t-fdg" min="0" max="100"></div>
+          <div class="dlg-field"><label for="cfg-t-ru">XLM-RoBERTa (RU/UK)</label><input type="number" id="cfg-t-ru" min="0" max="100"></div>
         </div>
       </div>
 
       <div class="dlg-section" data-pane-body="hub" hidden>
-        <h3>Локальный AI Чат (Uncensored)</h3>
-        <p class="desc">Параметры по умолчанию для новых диалогов с Ollama.</p>
+        <h3 data-i18n="modeChat">Чат</h3>
         <div class="dlg-grid">
-          <div class="dlg-field"><label for="cfg-hub-model">Модель по умолчанию</label><input type="text" id="cfg-hub-model" placeholder="dolphin3:8b"></div>
-          <div class="dlg-field"><label for="cfg-hub-keep">Keep-Alive</label><input type="text" id="cfg-hub-keep" placeholder="5m"></div>
-          <div class="dlg-field"><label for="cfg-hub-temp">Temperature</label><input type="number" id="cfg-hub-temp" min="0" max="2" step="0.05"></div>
-          <div class="dlg-field"><label for="cfg-hub-top-p">Top-P</label><input type="number" id="cfg-hub-top-p" min="0.05" max="1" step="0.01"></div>
-          <div class="dlg-field"><label for="cfg-hub-top-k">Top-K</label><input type="number" id="cfg-hub-top-k" min="0" max="200"></div>
-          <div class="dlg-field"><label for="cfg-hub-min-p">Min-P</label><input type="number" id="cfg-hub-min-p" min="0" max="1" step="0.01"></div>
-          <div class="dlg-field"><label for="cfg-hub-rep">Repeat Penalty</label><input type="number" id="cfg-hub-rep" min="0.8" max="2" step="0.01"></div>
-          <div class="dlg-field"><label for="cfg-hub-ctx">num_ctx</label><input type="number" id="cfg-hub-ctx" min="1024" max="32768" step="512"></div>
-          <div class="dlg-field"><label for="cfg-hub-pred">num_predict</label><input type="number" id="cfg-hub-pred" min="64" max="8192" step="64"></div>
-          <div class="dlg-field"><label for="cfg-hub-seed">Seed</label><input type="number" id="cfg-hub-seed" min="0"></div>
-        </div>
-        <div class="dlg-field" style="margin-top:12px">
-          <label for="cfg-hub-system">Системный промпт по умолчанию</label>
+          <div class="dlg-field"><label for="cfg-hub-model" data-i18n="hubModel">Модель по умолчанию</label><input type="text" id="cfg-hub-model" placeholder="dolphin3:8b"></div>
+          <div class="dlg-field"><label for="cfg-hub-keep" data-i18n="keep">Держать в памяти</label><input type="text" id="cfg-hub-keep" placeholder="5m"></div>
+          <div class="dlg-field"><label for="cfg-hub-temp" title="Temperature" data-i18n="temp">Свобода ответов</label><input type="number" id="cfg-hub-temp" min="0" max="2" step="0.05"></div>
+          <div class="dlg-field"><label for="cfg-hub-top-p" title="Top-P" data-i18n="topP">Разнообразие слов</label><input type="number" id="cfg-hub-top-p" min="0.05" max="1" step="0.01"></div>
+          <div class="dlg-field"><label for="cfg-hub-top-k" title="Top-K" data-i18n="topK">Слов на выбор</label><input type="number" id="cfg-hub-top-k" min="0" max="200"></div>
+          <div class="dlg-field"><label for="cfg-hub-min-p" title="Min-P" data-i18n="minP">Отсев редких слов</label><input type="number" id="cfg-hub-min-p" min="0" max="1" step="0.01"></div>
+          <div class="dlg-field"><label for="cfg-hub-rep" title="Repeat penalty" data-i18n="repPen">Штраф за повторы</label><input type="number" id="cfg-hub-rep" min="0.8" max="2" step="0.01"></div>
+          <div class="dlg-field"><label for="cfg-hub-ctx" title="Context size" data-i18n="ctx">Память разговора</label><input type="number" id="cfg-hub-ctx" min="1024" max="32768" step="512"></div>
+          <div class="dlg-field"><label for="cfg-hub-pred" data-i18n="maxLen">Длина ответа</label><input type="number" id="cfg-hub-pred" min="64" max="8192" step="64"></div>
+          <div class="dlg-field"><label for="cfg-hub-seed" title="Seed" data-i18n="seed">Повторяемость (0: случайно)</label><input type="number" id="cfg-hub-seed" min="0"></div>
+          <div class="dlg-field wide"><label for="cfg-ollama-url" data-i18n="ollamaUrl">Адрес Ollama</label><input type="text" id="cfg-ollama-url"></div>
+        <div class="dlg-field wide">
+          <label for="cfg-hub-system" data-i18n="sysPrompt">Инструкция для модели</label>
           <textarea id="cfg-hub-system" rows="4"></textarea>
+        </div>
         </div>
       </div>
 
       <div class="dlg-section" data-pane-body="upd" hidden>
-        <h3>Автообновления с GitHub</h3>
-        <p class="desc">Verba проверяет новые версии в <code>rettargatted/style-editor</code> и автоматически скачивает их (не затирая локальные правки разработчика и <code>.venv</code>).</p>
-        <div class="switch-row" style="margin-bottom:14px">
-          <div><strong>Автоматически скачивать обновления</strong><span>Проверяет при запуске и применяет безопасное обновление</span></div>
+        <h3 data-i18n="updates">Обновления</h3>
+        <div class="switch-row">
+          <div><strong data-i18n="autoUpd">Проверять и устанавливать автоматически</strong><span data-i18n="autoUpdDesc">Новая версия загрузится при запуске Verba</span></div>
           <input type="checkbox" id="cfg-auto-update" switch checked>
         </div>
-        <div class="upd-box" id="upd-status-box">Нажмите «Проверить сейчас», чтобы сверить версию с GitHub.</div>
-        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-          <button type="button" class="btn sm tg-primary" id="btn-upd-check">↻ Проверить сейчас</button>
-          <button type="button" class="btn sm primary" id="btn-upd-apply" hidden>⬇ Установить обновление</button>
-          <button type="button" class="btn sm yellow" id="btn-upd-restart" hidden>⟳ Перезапустить Verba</button>
+        <div class="upd-box" id="upd-status-box"></div>
+        <ul class="upd-files" id="upd-files" hidden></ul>
+        <div class="btn-row">
+          <button type="button" class="btn sm" id="btn-upd-check" data-i18n="updCheckBtn">Проверить обновления</button>
+          <button type="button" class="btn sm primary" id="btn-upd-apply" data-i18n="updApplyBtn" hidden>Установить обновление</button>
+          <button type="button" class="btn sm primary" id="btn-upd-restart" data-i18n="updRestartBtn" hidden>Перезапустить Verba</button>
         </div>
       </div>
 
       <div class="dlg-section" data-pane-body="sys" hidden>
-        <h3>Внешний вид и Система</h3>
-        <p class="desc">По умолчанию тема автоматически следует системной теме вашего компьютера (macOS / Windows / Linux).</p>
+        <h3 data-i18n="look">Внешний вид</h3>
         <div class="dlg-grid">
           <div class="dlg-field">
-            <label for="cfg-theme">Тема</label>
+            <label for="cfg-theme" data-i18n="theme">Тема</label>
             <select id="cfg-theme">
-              <option value="system">Системная (как на ПК)</option>
-              <option value="dark">Тёмная (Telegram Night)</option>
-              <option value="light">Светлая (Telegram macOS)</option>
+              <option value="system" data-i18n="themeSystem">Как в системе</option>
+              <option value="dark" data-i18n="themeDarkName">Тёмная</option>
+              <option value="light" data-i18n="themeLightName">Светлая</option>
             </select>
           </div>
           <div class="dlg-field">
-            <label for="cfg-ui-lang">Язык интерфейса</label>
+            <label for="cfg-ui-lang" data-i18n="uiLang">Язык интерфейса</label>
             <select id="cfg-ui-lang">
               <option value="ru">Русский</option>
               <option value="en">English</option>
@@ -1225,20 +856,14 @@ try {
             </select>
           </div>
         </div>
-        <div class="upd-box" style="margin-top:14px;font-family:var(--mono);font-size:12px">
-          <div>config: ~/.style-editor/config.json</div>
-          <div>chats:&nbsp; ~/.style-editor/chats.json</div>
-          <div>bind:&nbsp;&nbsp; 127.0.0.1 (local only)</div>
-          <div>brand:&nbsp; Verba / style-editor</div>
-        </div>
       </div>
     </div>
 
     <div class="dlg-foot">
-      <button type="button" class="btn danger sm" id="btn-cfg-reset">Сбросить всё</button>
-      <div style="display:flex;gap:8px">
-        <button type="button" class="btn sm" id="btn-cfg-close">Закрыть</button>
-        <button type="button" class="btn tg-primary sm" id="btn-cfg-save">Сохранить</button>
+      <button type="button" class="btn danger sm" id="btn-cfg-reset" data-i18n="resetAll">Сбросить всё</button>
+      <div class="btn-row">
+        <button type="button" class="btn sm" id="btn-cfg-close" data-i18n="close">Закрыть</button>
+        <button type="button" class="btn primary sm" id="btn-cfg-save" data-i18n="save">Сохранить</button>
       </div>
     </div>
   </div>
@@ -1246,7 +871,7 @@ try {
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden>
   <span id="toast-msg"></span>
-  <button type="button" id="toast-undo" hidden>Отменить</button>
+  <button type="button" id="toast-undo" data-i18n="undo" hidden>Отменить</button>
 </div>
 
 <script>
@@ -1271,27 +896,350 @@ const PRESETS = {
   }
 };
 
+const LOCALES = { ru: 'ru-RU', en: 'en-GB', uk: 'uk-UA' };
+const MOD_KEY = /Mac|iPhone|iPad/i.test(navigator.platform || '') ? '⌘' : 'Ctrl';
+const plural = (loc) => {
+  const rules = new Intl.PluralRules(loc);
+  return (n, forms) => `${n} ${forms[rules.select(Number(n))] || forms.other || forms.many}`;
+};
+const plRu = plural('ru'), plEn = plural('en'), plUk = plural('uk');
+
 const I18N = {
   ru: {
-    modeHumanizer: 'Хьюманайзер', modeChat: 'Чат AI', humBtn: '✦ Хьюманизировать', chatBtn: '◈ Отправить',
-    phHum: 'Вставьте текст для хьюманизации и проверки 9 детекторами… (⌘/Ctrl + Enter)',
-    phChat: 'Напишите локальной uncensored AI-модели… (⌘/Ctrl + Enter)',
-    copied: 'Скопировано', copyFail: 'Не удалось', saved: 'Сохранено',
-    deleted: 'Чат удалён', undone: 'Чат восстановлен', resetDone: 'Сброшено', bridgeSent: 'Отправлено в Хьюманайзер',
+    langAuto: 'Язык: авто', ai: 'ИИ', detSkipped: 'не проверено', detDiag: 'Справочно', detNone: 'Не проверено', memNote: 'Модель учитывает последние 60 сообщений', source: 'Исходный текст',
+    railLabel: 'Навигация', modeLabel: 'Режим работы', modeHumanizer: 'Хьюманайзер', modeChat: 'Чат',
+    search: 'Поиск…', newItem: 'Создать', newText: 'Новый текст', newChat: 'Новый чат',
+    rename: 'Переименовать', renamePrompt: 'Новое название', del: 'Удалить',
+    nothingFound: 'Ничего не найдено', emptyTexts: 'Здесь появятся ваши тексты', emptyChats: 'Здесь появятся ваши чаты',
+    nResults: (n) => plRu(n, { one: 'результат', few: 'результата', many: 'результатов' }),
+    nMessages: (n) => plRu(n, { one: 'сообщение', few: 'сообщения', many: 'сообщений' }),
+    connecting: 'Подключение…', ready: 'Готово к работе', noOllama: 'Нет связи с Ollama',
+    settingsBtn: 'Настройки', settings: 'Настройки', updates: 'Обновления', updatesBtn: 'Обновления',
+    check: 'Проверка', checkTitle: 'Проверить готовность к работе', checking: 'Проверка готовности…',
+    checkOk: 'Всё готово к работе', checkBad: 'Есть проблемы. Подробности в журнале',
+    theme: 'Тема', themeAuto: 'Авто', themeDark: 'Тёмная', themeLight: 'Светлая',
+    themeSystem: 'Как в системе', themeDarkName: 'Тёмная', themeLightName: 'Светлая', uiLang: 'Язык интерфейса',
+    toggleLeft: 'Показать или скрыть список', toggleRight: 'Показать или скрыть панель', titleLabel: 'Название',
+    textLang: 'Язык текста', auto: 'Авто', model: 'Модель', noModels: 'Модели не найдены', gb: 'ГБ', noFilters: 'Без фильтров',
+    pillDetectors: '9 детекторов', pillLocal: 'Локально', speed: (n) => `${n} слов/с`,
+    replyWords: (n) => plRu(n, { one: 'слово', few: 'слова', many: 'слов' }),
+    journal: 'Журнал', journalSearch: 'Поиск в журнале…', fAll: 'Все', fWarn: 'Предупреждения', fErr: 'Ошибки', journalEmpty: 'Записей пока нет',
+    copy: 'Копировать', copied: 'Скопировано', copyFail: 'Не удалось', clear: 'Очистить', clearChat: 'Очистить чат', code: 'код',
+    humBtn: 'Обработать', chatBtn: 'Отправить', onlyCheck: 'Только проверить', cancel: 'Отмена',
+    phHum: () => `Вставьте или введите текст… (${MOD_KEY} + Enter)`, phChat: () => `Введите сообщение… (${MOD_KEY} + Enter)`,
+    meta: (w, c) => `${plRu(w, { one: 'слово', few: 'слова', many: 'слов' })} · ${plRu(c, { one: 'символ', few: 'символа', many: 'символов' })}`,
+    working: 'Обработка…', stopping: 'Останавливаю…', step: (a, b) => `Обработка, шаг ${a} из ${b}`, pass: (a, b) => `Обработка, проход ${a} (не больше ${b})`, fixStep: (a, b) => `Доработка, шаг ${a} из ${b}`,
+    checkingText: 'Проверка текста…', writing: 'Модель отвечает…',
+    inspector: 'Оценки и параметры', detectors: 'Детекторы', stClean: 'В норме', stDoubt: 'Выше нормы', stBad: 'Много ИИ',
+    vNone: 'Нет данных', vPass: 'Пройдена', vFix: 'Доработать', vHigh: 'Много ИИ',
+    advice: 'Рекомендации', adviceFix: 'Упростите отмеченные предложения или нажмите «Доработать».', adviceRun: 'Нажмите «Обработать», чтобы переписать отмеченные предложения.',
+    resNotReady: 'Не готово',
+    whyMeaning: 'Возможно, изменился смысл', whyDet: (n, v, m) => `${n}: ${v}% при норме до ${m}%`,
+    whyNoDet: (x) => `Не выполнена обязательная проверка: ${x}`, whyParas: (a, b) => `Изменилось число абзацев: было ${a}, стало ${b}`,
+    whyKept: (n) => `Осталось без обработки фрагментов: ${n}`, whyRhythm: 'Предложения слишком похожи по длине',
+    whyAvg: (n) => `Предложения слишком длинные, в среднем слов: ${n}`, whyLong: (n) => `Есть слишком длинное предложение, слов: ${n}`, whyOther: 'Проверка не пройдена',
+    meanTitle: 'Проверьте смысл', meanBefore: 'Было', meanAfter: 'Стало', meanCompare: 'Сравнить тексты', showMore: (n) => `Показать ещё ${n}`,
+    adviceRepeat: 'Упростите отмеченные предложения в исходном тексте и обработайте его заново.',
+    mNumLost: (x) => `Пропали числа: ${x}`, mNumNew: (x) => `Появились лишние числа: ${x}`, mNumOrder: (x) => `Изменился порядок чисел: ${x}`,
+    mNameLost: (x) => `Пропали имена или названия: ${x}`, mNameNew: (x) => `Появились новые имена или названия: ${x}`, mNameOrder: 'Изменился порядок имён, участники могли поменяться ролями',
+    mNegSwap: 'Отрицание могло измениться', mNegLost: 'Пропало отрицание', mNegNew: 'Появилось отрицание, которого не было',
+    mOnlyLost: 'Пропало ограничение «только»', mOnlyNew: 'Появилось ограничение «только»', mApprox: 'Изменилась точность: «почти», «около»',
+    mMin: 'Изменилась нижняя граница: «не менее»', mMax: 'Изменилась верхняя граница: «не более»', mMust: 'Изменилась обязательность: «должен», «нужно»', mMay: 'Изменилась степень уверенности: «может», «возможно»', mOther: 'Смысл мог измениться',
+    ntcChats: (f) => `Файл истории повреждён, прежние чаты не открылись. Он сохранён в папке .style-editor под именем ${f}.`,
+    ntcConfig: (f) => `Файл настроек повреждён, включены стандартные настройки. Он сохранён в папке .style-editor под именем ${f}.`,
+    ntcMsgs: (c, n) => `Чат «${c}» длиннее ${n} сообщений. Самые старые удаляются из истории.`, ntcLimit: (n) => `Чатов больше ${n}. Самые старые удаляются из истории.`,
+    updUnknown: (v) => `Доступно обновление до версии ${v}. Не удалось проверить, менялись ли файлы программы, поэтому автоматически оно не установится.`,
+    updUnknownFail: 'Обновление не установлено: не удалось проверить, менялись ли файлы программы.', updMore: (n) => `и ещё ${n}`,
+    resPass: 'Проверка пройдена', resFix: 'Стоит доработать', resHigh: 'Много признаков ИИ', resCancelled: 'Отменено', resFailed: 'Не удалось обработать',
+    aiScore: (n) => `ИИ: ${n}%`,
+    passes: (n) => plRu(n, { one: 'проход', few: 'прохода', many: 'проходов' }),
+    tabText: 'Текст', tabSents: (n) => `По предложениям (${n})`, tabDiff: 'До и после', before: 'До', after: 'После',
+    sentHint: 'Нажмите на предложение, чтобы увидеть оценку.', sentNone: 'Нет оценок по предложениям.',
+    sentDetail: (i, p) => `Предложение ${i}, ИИ ${p}%`, sentClean: 'замечаний нет',
+    repeat: 'Повторить', improve: 'Доработать', scores: 'Оценки детекторов', toHum: 'В Хьюманайзер', regen: 'Новый ответ',
+    rLong: (n) => `длинное предложение, слов: ${n}`, rCliche: (x) => `шаблонные фразы: ${x}`, rThrees: 'перечисление ровно из трёх частей',
+    rVocab: (x) => `слова, типичные для ИИ: ${x}`, rIng: 'оценочный оборот в конце', rOpening: 'шаблонное начало',
+    rNotJust: 'оборот «не только, но и»', rExperts: 'ссылка на неназванных экспертов', rEmpty: 'фраза без содержания',
+    rSales: 'рекламный тон', rMetaphor: 'избитая метафора', rNeural: (n) => `похоже на текст ИИ, ${n}%`, rOther: 'похоже на текст ИИ',
+    heroHum: 'Вставьте текст, чтобы начать',
+    heroChat: 'Чем помочь?',
+    samplesHum: [
+      ['Деловой текст (EN)', 'Our support team now answers most requests within two hours. Last spring the average wait was almost a day, mainly because every ticket passed through one shared inbox.'],
+      ['Эссе (EN)', 'Public libraries still matter in a city where everyone carries a phone. They offer quiet rooms, free internet and staff who help people fill out job applications.'],
+      ['Короткое сообщение', 'Мы перенесли встречу на четверг, потому что подрядчик пришлёт смету только в среду вечером. Начало в 10:00, адрес прежний.'],
+    ],
+    samplesChat: [
+      ['Объяснить тему', 'Объясни простыми словами, как работает ипотека и из чего складывается переплата.'],
+      ['Написать письмо', 'Напиши вежливое письмо арендодателю с просьбой починить отопление до конца недели.'],
+      ['Составить план', 'Составь план подготовки к экзамену по истории на две недели, по часу в день.'],
+    ],
+    deleted: 'Удалено', undone: 'Восстановлено', undo: 'Отменить', saved: 'Сохранено', resetDone: 'Настройки сброшены',
+    bridgeSent: 'Отправлено в Хьюманайзер', profileCopied: 'Настройки скопированы',
+    style: 'Стиль ответов', stFree: 'Свободный', stCreative: 'Творческий', stExact: 'Точный', stAnalyst: 'Аналитик',
+    advanced: 'Расширенные настройки', sysPrompt: 'Инструкция для модели', temp: 'Свобода ответов', topP: 'Разнообразие слов', topK: 'Слов на выбор', minP: 'Отсев редких слов',
+    repPen: 'Штраф за повторы', ctx: 'Память разговора', maxLen: 'Длина ответа', seed: 'Повторяемость (0: случайно)', keep: 'Держать в памяти',
+    saveDefault: 'Сохранить по умолчанию', reset: 'Сбросить', resetAll: 'Сбросить всё', close: 'Закрыть', save: 'Сохранить',
+    sections: 'Разделы настроек', profiles: 'Профили', look: 'Внешний вид',
+    syncName: 'Общие настройки', syncDesc: 'Одинаковые параметры для окна Verba и других программ',
+    profWin: 'В окне Verba', profMcp: 'Для других программ', copyToMcp: 'Передать в другие программы', copyFromMcp: 'Взять из других программ',
+    strict: 'Строгая проверка', strictDesc: 'Дополнительно учитывает признаки перефразирования',
+    autoFix: 'Автоматическая доработка', autoFixDesc: 'Повторяет обработку, если проверка не пройдена',
+    secProc: 'Обработка', secLimits: 'Допустимый результат детекторов, %',
+    hipRounds: 'Проходов на текст (EN)', hipWave: 'Вариантов за попытку (EN)', hipMax: 'Попыток, не более (EN)', repairRounds: 'Циклов доработки',
+    cv: 'Разнообразие длины предложений', maxW: 'Слов в предложении, не более', ollamaUrl: 'Адрес Ollama',
+    hubModel: 'Модель по умолчанию', autoUpd: 'Проверять и устанавливать автоматически', autoUpdDesc: 'Новая версия загрузится при запуске Verba',
+    updIdle: 'Проверка ещё не выполнялась.', updChecking: 'Проверяем обновления…', updCheckBtn: 'Проверить обновления', updApplyBtn: 'Установить обновление', updRestartBtn: 'Перезапустить Verba',
+    updOffline: (v) => `Не удалось проверить обновления. Установлена версия ${v}.`,
+    updDirty: (v) => `Доступно обновление до версии ${v}. Файлы программы изменены, поэтому автоматически оно не установится.`,
+    updSame: (v) => `Доступно обновление версии ${v}.`, updNew: (a, b) => `Доступна версия ${b}. Установлена ${a}.`,
+    updLatest: (v) => `Установлена последняя версия: ${v}.`, updReady: (v) => `Версия ${v} установлена. Перезапустите Verba, чтобы завершить обновление.`,
+    updFail: 'Не удалось установить обновление. Попробуйте позже.', updDirtyFail: 'Обновление не установлено: файлы программы изменены.',
+    open: 'Открыть', install: 'Обновить', later: 'Позже', loading: 'Загрузка…', restart: 'Перезапустить', retry: 'Повторить', restarting: 'Перезапуск…',
+    eBusy: 'Дождитесь завершения текущей задачи', eLong: (n) => `Текст слишком длинный. Не более ${n} символов`, eEmpty: 'Введите текст',
+    eOllama: 'Нет связи с Ollama. Запустите Ollama и повторите', eModel: 'Модель не найдена. Выберите другую в настройках',
+    eVerba: 'Verba не отвечает. Запустите программу снова', eGeneric: 'Не удалось выполнить запрос. Подробности в журнале',
+    logCancel: 'Останавливаю обработку', logUpdate: (v) => `Загружаю обновление ${v}`,
+    eOption: 'Одна из настроек чата заполнена неверно', eAddress: 'Окно открыто с чужого адреса. Закройте его и запустите Verba снова',
+    eRemote: 'Ollama должна работать на этом компьютере', eTimeout: 'Модель не ответила вовремя. Попробуйте ещё раз', eMemory: 'Не хватило памяти. Закройте лишние программы и попробуйте ещё раз',
+    lgStart: (n) => `Начинаю обработку: ${plRu(n, { one: 'слово', few: 'слова', many: 'слов' })}`,
+    lgDetOk: (d) => `Детектор ${d} готов`, lgDetNo: (d) => `Детектор ${d} недоступен`, lgScoreNo: 'Не удалось оценить исходный текст',
+    lgFreed: 'Освободил память для модели', lgFreeNo: 'Не удалось освободить память от модели',
+    lgPrepOk: 'Подготовил текст к обработке', lgPrepNo: 'Подготовка не понадобилась, беру исходный текст',
+    lgSame: 'Вариант совпал с исходным текстом, пробую ещё раз', lgReject: 'Вариант не прошёл проверку, пробую ещё раз',
+    lgVariant: (a, b) => `Подходящих вариантов: ${a} из ${b}`, lgPass: (n) => `Вариант готов, признаки ИИ: ${n}%`,
+    lgPara: (n) => `Улучшил абзац, признаки ИИ: ${n}%`, lgSent: (n) => `Переписываю ${plRu(n, { one: 'предложение', few: 'предложения', many: 'предложений' })}, похожие на ИИ`, lgSentOk: (n) => `Предложения исправлены, признаки ИИ: ${n}%`,
+    lgPartOk: (a, b) => `Часть ${a} из ${b} прошла проверку`, lgPartNo: (a, b) => `Часть ${a} из ${b} нужно доработать`,
+    lgDocOk: 'Весь текст прошёл проверку', lgDocNo: 'Весь текст проверен, нужна доработка', lgRepair: (a, b) => `Дорабатываю отмеченные места: ${a} из ${b}`,
+    lgFail: 'Обработка прервалась из-за ошибки', lgCancelled: 'Обработка остановлена', lgDetsNo: 'Не хватает детекторов, без них текст не проверить',
+    lgChat: (m) => `Отвечает модель ${m}`, lgChatStop: 'Ответ остановлен',
+    lgOllama: 'Ollama работает', lgModelOk: (l) => `Модель для ${l === 'en' ? 'английского' : 'русского и украинского'} установлена`, lgModelNo: (l) => `Модель для ${l === 'en' ? 'английского' : 'русского и украинского'} не установлена`,
+    lgNoNet: 'Нет связи с GitHub, обновления не проверены', lgUpdLast: 'Установлена последняя версия', lgUpdDirty: 'Файлы Verba изменены, обновление пропущено',
+    lgUpdDeps: 'Не удалось установить дополнения для обновления', lgUpdFail: 'Не удалось установить обновление', lgUpdDone: (v) => `Установлена версия ${v}, перезапустите Verba`,
+    lgOther: 'Служебное сообщение', lgOtherWarn: 'Служебное предупреждение',
   },
   en: {
-    modeHumanizer: 'Humanizer', modeChat: 'AI Chat', humBtn: '✦ Humanize', chatBtn: '◈ Send',
-    phHum: 'Paste text to humanize and verify with all 9 detectors… (⌘/Ctrl + Enter)',
-    phChat: 'Message your local uncensored AI model… (⌘/Ctrl + Enter)',
-    copied: 'Copied', copyFail: 'Copy failed', saved: 'Saved',
-    deleted: 'Chat deleted', undone: 'Chat restored', resetDone: 'Reset done', bridgeSent: 'Sent to Humanizer',
+    langAuto: 'Language: auto', ai: 'AI', detSkipped: 'not checked', detDiag: 'For reference', detNone: 'Not checked', memNote: 'The model sees the last 60 messages', source: 'Source text',
+    railLabel: 'Navigation', modeLabel: 'Mode', modeHumanizer: 'Humanizer', modeChat: 'Chat',
+    search: 'Search…', newItem: 'New', newText: 'New text', newChat: 'New chat',
+    rename: 'Rename', renamePrompt: 'New name', del: 'Delete',
+    nothingFound: 'Nothing found', emptyTexts: 'Your texts will appear here', emptyChats: 'Your chats will appear here',
+    nResults: (n) => plEn(n, { one: 'result', other: 'results' }),
+    nMessages: (n) => plEn(n, { one: 'message', other: 'messages' }),
+    connecting: 'Connecting…', ready: 'Ready', noOllama: 'Ollama is not running',
+    settingsBtn: 'Settings', settings: 'Settings', updates: 'Updates', updatesBtn: 'Updates',
+    check: 'Check', checkTitle: 'Check that everything is ready', checking: 'Checking…',
+    checkOk: 'Everything is ready', checkBad: 'Some problems were found. See the log',
+    theme: 'Theme', themeAuto: 'Auto', themeDark: 'Dark', themeLight: 'Light',
+    themeSystem: 'Same as system', themeDarkName: 'Dark', themeLightName: 'Light', uiLang: 'Interface language',
+    toggleLeft: 'Show or hide the list', toggleRight: 'Show or hide the panel', titleLabel: 'Name',
+    textLang: 'Text language', auto: 'Auto', model: 'Model', noModels: 'No models found', gb: 'GB', noFilters: 'Unfiltered',
+    pillDetectors: '9 detectors', pillLocal: 'Local', speed: (n) => `${n} words/s`,
+    replyWords: (n) => plEn(n, { one: 'word', other: 'words' }),
+    journal: 'Log', journalSearch: 'Search the log…', fAll: 'All', fWarn: 'Warnings', fErr: 'Errors', journalEmpty: 'No entries yet',
+    copy: 'Copy', copied: 'Copied', copyFail: 'Copy failed', clear: 'Clear', clearChat: 'Clear chat', code: 'code',
+    humBtn: 'Rewrite', chatBtn: 'Send', onlyCheck: 'Check only', cancel: 'Cancel',
+    phHum: () => `Paste or type your text… (${MOD_KEY} + Enter)`, phChat: () => `Type a message… (${MOD_KEY} + Enter)`,
+    meta: (w, c) => `${plEn(w, { one: 'word', other: 'words' })} · ${plEn(c, { one: 'character', other: 'characters' })}`,
+    working: 'Rewriting…', stopping: 'Stopping…', step: (a, b) => `Rewriting, step ${a} of ${b}`, pass: (a, b) => `Rewriting, pass ${a} (up to ${b})`, fixStep: (a, b) => `Improving, step ${a} of ${b}`,
+    checkingText: 'Checking the text…', writing: 'The model is replying…',
+    inspector: 'Scores and options', detectors: 'Detectors', stClean: 'Within limit', stDoubt: 'Over limit', stBad: 'High AI',
+    vNone: 'No data', vPass: 'Passed', vFix: 'Needs work', vHigh: 'High risk',
+    advice: 'Suggestions', adviceFix: 'Simplify the marked sentences or press “Improve”.', adviceRun: 'Press “Rewrite” to rework the marked sentences.',
+    resNotReady: 'Not ready',
+    whyMeaning: 'The meaning may have changed', whyDet: (n, v, m) => `${n}: ${v}%, the limit is ${m}%`,
+    whyNoDet: (x) => `A required check did not run: ${x}`, whyParas: (a, b) => `The number of paragraphs changed from ${a} to ${b}`,
+    whyKept: (n) => `Fragments left unprocessed: ${n}`, whyRhythm: 'The sentences are too similar in length',
+    whyAvg: (n) => `The sentences are too long, average words: ${n}`, whyLong: (n) => `One sentence is too long, words: ${n}`, whyOther: 'The check was not passed',
+    meanTitle: 'Check the meaning', meanBefore: 'Before', meanAfter: 'After', meanCompare: 'Compare the texts', showMore: (n) => `Show ${n} more`,
+    adviceRepeat: 'Simplify the marked sentences in the original text and process it again.',
+    mNumLost: (x) => `Missing numbers: ${x}`, mNumNew: (x) => `Extra numbers: ${x}`, mNumOrder: (x) => `The order of numbers changed: ${x}`,
+    mNameLost: (x) => `Missing names: ${x}`, mNameNew: (x) => `New names: ${x}`, mNameOrder: 'The order of names changed, so people may have swapped roles',
+    mNegSwap: 'A negation may have changed', mNegLost: 'A negation is missing', mNegNew: 'A negation was added',
+    mOnlyLost: 'The limit “only” is missing', mOnlyNew: 'The limit “only” was added', mApprox: 'The precision changed: “almost”, “about”',
+    mMin: 'The lower limit changed: “at least”', mMax: 'The upper limit changed: “at most”', mMust: 'The obligation changed: “must”, “should”', mMay: 'The degree of certainty changed: “may”, “might”', mOther: 'The meaning may have changed',
+    ntcChats: (f) => `The history file is damaged, so earlier chats did not open. It is saved in the .style-editor folder as ${f}.`,
+    ntcConfig: (f) => `The settings file is damaged, so default settings are on. It is saved in the .style-editor folder as ${f}.`,
+    ntcMsgs: (c, n) => `The chat “${c}” is longer than ${n} messages. The oldest ones are removed from history.`, ntcLimit: (n) => `There are more than ${n} chats. The oldest ones are removed from history.`,
+    updUnknown: (v) => `Version ${v} is available. Verba could not check whether the program files were changed, so it will not install automatically.`,
+    updUnknownFail: 'The update was not installed: Verba could not check whether the program files were changed.', updMore: (n) => `and ${n} more`,
+    resPass: 'Check passed', resFix: 'Needs some work', resHigh: 'Many signs of AI', resCancelled: 'Cancelled', resFailed: 'Could not process the text',
+    aiScore: (n) => `AI: ${n}%`,
+    passes: (n) => plEn(n, { one: 'pass', other: 'passes' }),
+    tabText: 'Text', tabSents: (n) => `By sentence (${n})`, tabDiff: 'Before and after', before: 'Before', after: 'After',
+    sentHint: 'Click a sentence to see its score.', sentNone: 'No sentence scores.',
+    sentDetail: (i, p) => `Sentence ${i}, AI ${p}%`, sentClean: 'no issues',
+    repeat: 'Run again', improve: 'Improve', scores: 'Detector scores', toHum: 'To Humanizer', regen: 'New reply',
+    rLong: (n) => `long sentence, words: ${n}`, rCliche: (x) => `stock phrases: ${x}`, rThrees: 'a list of exactly three items',
+    rVocab: (x) => `words typical of AI: ${x}`, rIng: 'an evaluative “-ing” ending', rOpening: 'a stock opening',
+    rNotJust: 'a “not just X, but Y” phrase', rExperts: 'unnamed experts', rEmpty: 'a phrase with no content',
+    rSales: 'a sales tone', rMetaphor: 'a worn-out metaphor', rNeural: (n) => `reads like AI, ${n}%`, rOther: 'reads like AI',
+    heroHum: 'Paste a text to begin',
+    heroChat: 'How can I help?',
+    samplesHum: [
+      ['Business text', 'Our support team now answers most requests within two hours. Last spring the average wait was almost a day, mainly because every ticket passed through one shared inbox.'],
+      ['Essay', 'Public libraries still matter in a city where everyone carries a phone. They offer quiet rooms, free internet and staff who help people fill out job applications.'],
+      ['Short message', 'We moved the meeting to Thursday because the contractor will send the estimate on Wednesday evening. It starts at 10:00 at the same address.'],
+    ],
+    samplesChat: [
+      ['Explain a topic', 'Explain in simple words how a mortgage works and what makes up the total interest.'],
+      ['Write a letter', 'Write a polite letter asking my landlord to fix the heating by the end of the week.'],
+      ['Make a plan', 'Make a two-week study plan for a history exam, one hour a day.'],
+    ],
+    deleted: 'Deleted', undone: 'Restored', undo: 'Undo', saved: 'Saved', resetDone: 'Settings reset',
+    bridgeSent: 'Sent to Humanizer', profileCopied: 'Settings copied',
+    style: 'Reply style', stFree: 'Open', stCreative: 'Creative', stExact: 'Precise', stAnalyst: 'Analyst',
+    advanced: 'Advanced settings', sysPrompt: 'Instructions for the model', temp: 'Creativity', topP: 'Word variety', topK: 'Words to choose from', minP: 'Rare word filter',
+    repPen: 'Repeat penalty', ctx: 'Conversation memory', maxLen: 'Reply length', seed: 'Repeatability (0: random)', keep: 'Keep in memory',
+    saveDefault: 'Save as default', reset: 'Reset', resetAll: 'Reset all', close: 'Close', save: 'Save',
+    sections: 'Settings sections', profiles: 'Profiles', look: 'Appearance',
+    syncName: 'Shared settings', syncDesc: 'Same options for the Verba window and other apps',
+    profWin: 'Verba window', profMcp: 'Other apps', copyToMcp: 'Copy to other apps', copyFromMcp: 'Copy from other apps',
+    strict: 'Strict check', strictDesc: 'Also looks for signs of paraphrasing',
+    autoFix: 'Automatic improvement', autoFixDesc: 'Runs again if the check is not passed',
+    secProc: 'Processing', secLimits: 'Allowed detector score, %',
+    hipRounds: 'Passes per text (EN)', hipWave: 'Variants per attempt (EN)', hipMax: 'Attempts, at most (EN)', repairRounds: 'Improvement cycles',
+    cv: 'Sentence length variety', maxW: 'Words per sentence, at most', ollamaUrl: 'Ollama address',
+    hubModel: 'Default model', autoUpd: 'Check and install automatically', autoUpdDesc: 'New versions download when Verba starts',
+    updIdle: 'Not checked yet.', updChecking: 'Checking for updates…', updCheckBtn: 'Check for updates', updApplyBtn: 'Install update', updRestartBtn: 'Restart Verba',
+    updOffline: (v) => `Could not check for updates. Installed version: ${v}.`,
+    updDirty: (v) => `An update to version ${v} is available. The program files were changed, so it will not install automatically.`,
+    updSame: (v) => `An update for version ${v} is available.`, updNew: (a, b) => `Version ${b} is available. Installed: ${a}.`,
+    updLatest: (v) => `You have the latest version: ${v}.`, updReady: (v) => `Version ${v} is installed. Restart Verba to finish the update.`,
+    updFail: 'Could not install the update. Try again later.', updDirtyFail: 'The update was not installed: the program files were changed.',
+    open: 'Open', install: 'Update', later: 'Later', loading: 'Loading…', restart: 'Restart', retry: 'Try again', restarting: 'Restarting…',
+    eBusy: 'Wait for the current task to finish', eLong: (n) => `The text is too long. The limit is ${n} characters`, eEmpty: 'Enter some text',
+    eOllama: 'Ollama is not running. Start it and try again', eModel: 'Model not found. Choose another one in settings',
+    eVerba: 'Verba is not responding. Start the program again', eGeneric: 'The request failed. See the log for details',
+    logCancel: 'Stopping', logUpdate: (v) => `Downloading update ${v}`,
+    eOption: 'One of the chat settings is not valid', eAddress: 'This window was opened from another address. Close it and start Verba again',
+    eRemote: 'Ollama must run on this computer', eTimeout: 'The model did not answer in time. Try again', eMemory: 'Not enough memory. Close other apps and try again',
+    lgStart: (n) => `Starting: ${plEn(n, { one: 'word', other: 'words' })}`,
+    lgDetOk: (d) => `${d} detector is ready`, lgDetNo: (d) => `${d} detector is unavailable`, lgScoreNo: 'Could not score the original text',
+    lgFreed: 'Freed memory for the model', lgFreeNo: 'Could not free the memory used by the model',
+    lgPrepOk: 'Prepared the text', lgPrepNo: 'No preparation needed, using the original text',
+    lgSame: 'The variant matched the original, trying again', lgReject: 'The variant did not pass the check, trying again',
+    lgVariant: (a, b) => `Suitable variants: ${a} of ${b}`, lgPass: (n) => `Variant ready, signs of AI: ${n}%`,
+    lgPara: (n) => `Improved a paragraph, signs of AI: ${n}%`, lgSent: (n) => `Rewriting ${plEn(n, { one: 'sentence that sounds', other: 'sentences that sound' })} like AI`, lgSentOk: (n) => `Sentences fixed, signs of AI: ${n}%`,
+    lgPartOk: (a, b) => `Part ${a} of ${b} passed the check`, lgPartNo: (a, b) => `Part ${a} of ${b} needs more work`,
+    lgDocOk: 'The whole text passed the check', lgDocNo: 'The whole text is checked and needs more work', lgRepair: (a, b) => `Improving the marked places: ${a} of ${b}`,
+    lgFail: 'Processing stopped because of an error', lgCancelled: 'Processing stopped', lgDetsNo: 'Some detectors are missing, the text cannot be checked without them',
+    lgChat: (m) => `${m} is replying`, lgChatStop: 'Reply stopped',
+    lgOllama: 'Ollama is running', lgModelOk: (l) => `The model for ${l === 'en' ? 'English' : 'Russian and Ukrainian'} is installed`, lgModelNo: (l) => `The model for ${l === 'en' ? 'English' : 'Russian and Ukrainian'} is not installed`,
+    lgNoNet: 'No connection to GitHub, updates not checked', lgUpdLast: 'You have the latest version', lgUpdDirty: 'Verba files were changed, update skipped',
+    lgUpdDeps: 'Could not install add-ons for the update', lgUpdFail: 'Could not install the update', lgUpdDone: (v) => `Version ${v} installed, restart Verba`,
+    lgOther: 'Service message', lgOtherWarn: 'Service warning',
   },
   uk: {
-    modeHumanizer: 'Хьюманайзер', modeChat: 'Чат AI', humBtn: '✦ Хьюманізувати', chatBtn: '◈ Надіслати',
-    phHum: 'Вставте текст для хьюманізації та перевірки 9 детекторами… (⌘/Ctrl + Enter)',
-    phChat: 'Напишіть локальній uncensored AI-моделі… (⌘/Ctrl + Enter)',
-    copied: 'Скопійовано', copyFail: 'Помилка', saved: 'Збережено',
-    deleted: 'Чат видалено', undone: 'Чат відновлено', resetDone: 'Скинуто', bridgeSent: 'Надіслано в Хьюманайзер',
+    langAuto: 'Мова: авто', ai: 'ШІ', detSkipped: 'не перевірено', detDiag: 'Довідково', detNone: 'Не перевірено', memNote: 'Модель враховує останні 60 повідомлень', source: 'Початковий текст',
+    railLabel: 'Навігація', modeLabel: 'Режим роботи', modeHumanizer: 'Г’юманайзер', modeChat: 'Чат',
+    search: 'Пошук…', newItem: 'Створити', newText: 'Новий текст', newChat: 'Новий чат',
+    rename: 'Перейменувати', renamePrompt: 'Нова назва', del: 'Видалити',
+    nothingFound: 'Нічого не знайдено', emptyTexts: 'Тут з’являться ваші тексти', emptyChats: 'Тут з’являться ваші чати',
+    nResults: (n) => plUk(n, { one: 'результат', few: 'результати', many: 'результатів' }),
+    nMessages: (n) => plUk(n, { one: 'повідомлення', few: 'повідомлення', many: 'повідомлень' }),
+    connecting: 'Підключення…', ready: 'Готово до роботи', noOllama: 'Немає зв’язку з Ollama',
+    settingsBtn: 'Налаштування', settings: 'Налаштування', updates: 'Оновлення', updatesBtn: 'Оновлення',
+    check: 'Перевірка', checkTitle: 'Перевірити готовність до роботи', checking: 'Перевірка готовності…',
+    checkOk: 'Усе готово до роботи', checkBad: 'Є проблеми. Подробиці в журналі',
+    theme: 'Тема', themeAuto: 'Авто', themeDark: 'Темна', themeLight: 'Світла',
+    themeSystem: 'Як у системі', themeDarkName: 'Темна', themeLightName: 'Світла', uiLang: 'Мова інтерфейсу',
+    toggleLeft: 'Показати або сховати список', toggleRight: 'Показати або сховати панель', titleLabel: 'Назва',
+    textLang: 'Мова тексту', auto: 'Авто', model: 'Модель', noModels: 'Моделі не знайдено', gb: 'ГБ', noFilters: 'Без фільтрів',
+    pillDetectors: '9 детекторів', pillLocal: 'Локально', speed: (n) => `${n} слів/с`,
+    replyWords: (n) => plUk(n, { one: 'слово', few: 'слова', many: 'слів' }),
+    journal: 'Журнал', journalSearch: 'Пошук у журналі…', fAll: 'Усі', fWarn: 'Попередження', fErr: 'Помилки', journalEmpty: 'Записів поки немає',
+    copy: 'Копіювати', copied: 'Скопійовано', copyFail: 'Не вдалося', clear: 'Очистити', clearChat: 'Очистити чат', code: 'код',
+    humBtn: 'Обробити', chatBtn: 'Надіслати', onlyCheck: 'Лише перевірити', cancel: 'Скасувати',
+    phHum: () => `Вставте або введіть текст… (${MOD_KEY} + Enter)`, phChat: () => `Введіть повідомлення… (${MOD_KEY} + Enter)`,
+    meta: (w, c) => `${plUk(w, { one: 'слово', few: 'слова', many: 'слів' })} · ${plUk(c, { one: 'символ', few: 'символи', many: 'символів' })}`,
+    working: 'Обробка…', stopping: 'Зупиняю…', step: (a, b) => `Обробка, крок ${a} з ${b}`, pass: (a, b) => `Обробка, прохід ${a} (не більше ${b})`, fixStep: (a, b) => `Доопрацювання, крок ${a} з ${b}`,
+    checkingText: 'Перевірка тексту…', writing: 'Модель відповідає…',
+    inspector: 'Оцінки та параметри', detectors: 'Детектори', stClean: 'У нормі', stDoubt: 'Вище норми', stBad: 'Багато ШІ',
+    vNone: 'Немає даних', vPass: 'Пройдено', vFix: 'Доопрацювати', vHigh: 'Багато ШІ',
+    advice: 'Рекомендації', adviceFix: 'Спростіть позначені речення або натисніть «Доопрацювати».', adviceRun: 'Натисніть «Обробити», щоб переписати позначені речення.',
+    resNotReady: 'Не готово',
+    whyMeaning: 'Можливо, змінився зміст', whyDet: (n, v, m) => `${n}: ${v}% за норми до ${m}%`,
+    whyNoDet: (x) => `Не виконано обов’язкову перевірку: ${x}`, whyParas: (a, b) => `Змінилася кількість абзаців: було ${a}, стало ${b}`,
+    whyKept: (n) => `Залишилося без обробки фрагментів: ${n}`, whyRhythm: 'Речення надто схожі за довжиною',
+    whyAvg: (n) => `Речення надто довгі, у середньому слів: ${n}`, whyLong: (n) => `Є надто довге речення, слів: ${n}`, whyOther: 'Перевірку не пройдено',
+    meanTitle: 'Перевірте зміст', meanBefore: 'Було', meanAfter: 'Стало', meanCompare: 'Порівняти тексти', showMore: (n) => `Показати ще ${n}`,
+    adviceRepeat: 'Спростіть позначені речення у вихідному тексті та обробіть його знову.',
+    mNumLost: (x) => `Зникли числа: ${x}`, mNumNew: (x) => `З’явилися зайві числа: ${x}`, mNumOrder: (x) => `Змінився порядок чисел: ${x}`,
+    mNameLost: (x) => `Зникли імена або назви: ${x}`, mNameNew: (x) => `З’явилися нові імена або назви: ${x}`, mNameOrder: 'Змінився порядок імен, учасники могли помінятися ролями',
+    mNegSwap: 'Заперечення могло змінитися', mNegLost: 'Зникло заперечення', mNegNew: 'З’явилося заперечення, якого не було',
+    mOnlyLost: 'Зникло обмеження «лише»', mOnlyNew: 'З’явилося обмеження «лише»', mApprox: 'Змінилася точність: «майже», «близько»',
+    mMin: 'Змінилася нижня межа: «не менше»', mMax: 'Змінилася верхня межа: «не більше»', mMust: 'Змінилася обов’язковість: «повинен», «потрібно»', mMay: 'Змінився ступінь упевненості: «може», «можливо»', mOther: 'Зміст міг змінитися',
+    ntcChats: (f) => `Файл історії пошкоджено, попередні чати не відкрилися. Його збережено в папці .style-editor під назвою ${f}.`,
+    ntcConfig: (f) => `Файл налаштувань пошкоджено, увімкнено стандартні налаштування. Його збережено в папці .style-editor під назвою ${f}.`,
+    ntcMsgs: (c, n) => `Чат «${c}» довший за ${n} повідомлень. Найстаріші видаляються з історії.`, ntcLimit: (n) => `Чатів більше ніж ${n}. Найстаріші видаляються з історії.`,
+    updUnknown: (v) => `Доступне оновлення до версії ${v}. Не вдалося перевірити, чи змінювалися файли програми, тому автоматично воно не встановиться.`,
+    updUnknownFail: 'Оновлення не встановлено: не вдалося перевірити, чи змінювалися файли програми.', updMore: (n) => `і ще ${n}`,
+    resPass: 'Перевірку пройдено', resFix: 'Варто доопрацювати', resHigh: 'Багато ознак ШІ', resCancelled: 'Скасовано', resFailed: 'Не вдалося обробити',
+    aiScore: (n) => `ШІ: ${n}%`,
+    passes: (n) => plUk(n, { one: 'прохід', few: 'проходи', many: 'проходів' }),
+    tabText: 'Текст', tabSents: (n) => `За реченнями (${n})`, tabDiff: 'До і після', before: 'До', after: 'Після',
+    sentHint: 'Натисніть на речення, щоб побачити оцінку.', sentNone: 'Немає оцінок за реченнями.',
+    sentDetail: (i, p) => `Речення ${i}, ШІ ${p}%`, sentClean: 'зауважень немає',
+    repeat: 'Повторити', improve: 'Доопрацювати', scores: 'Оцінки детекторів', toHum: 'У Г’юманайзер', regen: 'Нова відповідь',
+    rLong: (n) => `довге речення, слів: ${n}`, rCliche: (x) => `шаблонні фрази: ${x}`, rThrees: 'перелік рівно з трьох частин',
+    rVocab: (x) => `слова, типові для ШІ: ${x}`, rIng: 'оцінний зворот наприкінці', rOpening: 'шаблонний початок',
+    rNotJust: 'зворот «не лише, а й»', rExperts: 'посилання на неназваних експертів', rEmpty: 'фраза без змісту',
+    rSales: 'рекламний тон', rMetaphor: 'заяложена метафора', rNeural: (n) => `схоже на текст ШІ, ${n}%`, rOther: 'схоже на текст ШІ',
+    heroHum: 'Вставте текст, щоб почати',
+    heroChat: 'Чим допомогти?',
+    samplesHum: [
+      ['Діловий текст (EN)', 'Our support team now answers most requests within two hours. Last spring the average wait was almost a day, mainly because every ticket passed through one shared inbox.'],
+      ['Есе (EN)', 'Public libraries still matter in a city where everyone carries a phone. They offer quiet rooms, free internet and staff who help people fill out job applications.'],
+      ['Коротке повідомлення', 'Ми перенесли зустріч на четвер, бо підрядник надішле кошторис лише в середу ввечері. Початок о 10:00, адреса та сама.'],
+    ],
+    samplesChat: [
+      ['Пояснити тему', 'Поясни простими словами, як працює іпотека і з чого складається переплата.'],
+      ['Написати листа', 'Напиши ввічливого листа орендодавцю з проханням полагодити опалення до кінця тижня.'],
+      ['Скласти план', 'Склади план підготовки до іспиту з історії на два тижні, по годині на день.'],
+    ],
+    deleted: 'Видалено', undone: 'Відновлено', undo: 'Повернути', saved: 'Збережено', resetDone: 'Налаштування скинуто',
+    bridgeSent: 'Надіслано в Г’юманайзер', profileCopied: 'Налаштування скопійовано',
+    style: 'Стиль відповідей', stFree: 'Вільний', stCreative: 'Творчий', stExact: 'Точний', stAnalyst: 'Аналітик',
+    advanced: 'Розширені налаштування', sysPrompt: 'Інструкція для моделі', temp: 'Свобода відповідей', topP: 'Різноманітність слів', topK: 'Слів на вибір', minP: 'Відсів рідкісних слів',
+    repPen: 'Штраф за повтори', ctx: 'Пам’ять розмови', maxLen: 'Довжина відповіді', seed: 'Повторюваність (0: випадково)', keep: 'Тримати в пам’яті',
+    saveDefault: 'Зберегти як типові', reset: 'Скинути', resetAll: 'Скинути все', close: 'Закрити', save: 'Зберегти',
+    sections: 'Розділи налаштувань', profiles: 'Профілі', look: 'Вигляд',
+    syncName: 'Спільні налаштування', syncDesc: 'Однакові параметри для вікна Verba та інших програм',
+    profWin: 'У вікні Verba', profMcp: 'Для інших програм', copyToMcp: 'Передати в інші програми', copyFromMcp: 'Взяти з інших програм',
+    strict: 'Сувора перевірка', strictDesc: 'Додатково враховує ознаки перефразування',
+    autoFix: 'Автоматичне доопрацювання', autoFixDesc: 'Повторює обробку, якщо перевірку не пройдено',
+    secProc: 'Обробка', secLimits: 'Допустимий результат детекторів, %',
+    hipRounds: 'Проходів на текст (EN)', hipWave: 'Варіантів за спробу (EN)', hipMax: 'Спроб, не більше (EN)', repairRounds: 'Циклів доопрацювання',
+    cv: 'Різноманітність довжини речень', maxW: 'Слів у реченні, не більше', ollamaUrl: 'Адреса Ollama',
+    hubModel: 'Типова модель', autoUpd: 'Перевіряти та встановлювати автоматично', autoUpdDesc: 'Нова версія завантажиться під час запуску Verba',
+    updIdle: 'Перевірку ще не виконано.', updChecking: 'Перевіряємо оновлення…', updCheckBtn: 'Перевірити оновлення', updApplyBtn: 'Встановити оновлення', updRestartBtn: 'Перезапустити Verba',
+    updOffline: (v) => `Не вдалося перевірити оновлення. Встановлено версію ${v}.`,
+    updDirty: (v) => `Доступне оновлення до версії ${v}. Файли програми змінено, тому автоматично воно не встановиться.`,
+    updSame: (v) => `Доступне оновлення версії ${v}.`, updNew: (a, b) => `Доступна версія ${b}. Встановлено ${a}.`,
+    updLatest: (v) => `Встановлено останню версію: ${v}.`, updReady: (v) => `Версію ${v} встановлено. Перезапустіть Verba, щоб завершити оновлення.`,
+    updFail: 'Не вдалося встановити оновлення. Спробуйте пізніше.', updDirtyFail: 'Оновлення не встановлено: файли програми змінено.',
+    open: 'Відкрити', install: 'Оновити', later: 'Пізніше', loading: 'Завантаження…', restart: 'Перезапустити', retry: 'Повторити', restarting: 'Перезапуск…',
+    eBusy: 'Дочекайтеся завершення поточного завдання', eLong: (n) => `Текст задовгий. Не більше ${n} символів`, eEmpty: 'Введіть текст',
+    eOllama: 'Немає зв’язку з Ollama. Запустіть Ollama та повторіть', eModel: 'Модель не знайдено. Виберіть іншу в налаштуваннях',
+    eVerba: 'Verba не відповідає. Запустіть програму знову', eGeneric: 'Не вдалося виконати запит. Подробиці в журналі',
+    logCancel: 'Зупиняю обробку', logUpdate: (v) => `Завантажую оновлення ${v}`,
+    eOption: 'Одне з налаштувань чату заповнене неправильно', eAddress: 'Вікно відкрите з чужої адреси. Закрийте його й запустіть Verba знову',
+    eRemote: 'Ollama має працювати на цьому комп’ютері', eTimeout: 'Модель не відповіла вчасно. Спробуйте ще раз', eMemory: 'Не вистачило пам’яті. Закрийте зайві програми й спробуйте ще раз',
+    lgStart: (n) => `Починаю обробку: ${plUk(n, { one: 'слово', few: 'слова', many: 'слів' })}`,
+    lgDetOk: (d) => `Детектор ${d} готовий`, lgDetNo: (d) => `Детектор ${d} недоступний`, lgScoreNo: 'Не вдалося оцінити початковий текст',
+    lgFreed: 'Звільнив пам’ять для моделі', lgFreeNo: 'Не вдалося звільнити пам’ять від моделі',
+    lgPrepOk: 'Підготував текст до обробки', lgPrepNo: 'Підготовка не знадобилася, беру початковий текст',
+    lgSame: 'Варіант збігся з початковим текстом, пробую ще раз', lgReject: 'Варіант не пройшов перевірку, пробую ще раз',
+    lgVariant: (a, b) => `Вдалих варіантів: ${a} з ${b}`, lgPass: (n) => `Варіант готовий, ознаки ШІ: ${n}%`,
+    lgPara: (n) => `Покращив абзац, ознаки ШІ: ${n}%`, lgSent: (n) => `Переписую ${plUk(n, { one: 'речення', few: 'речення', many: 'речень' })}, схожі на ШІ`, lgSentOk: (n) => `Речення виправлено, ознаки ШІ: ${n}%`,
+    lgPartOk: (a, b) => `Частина ${a} з ${b} пройшла перевірку`, lgPartNo: (a, b) => `Частину ${a} з ${b} треба доопрацювати`,
+    lgDocOk: 'Увесь текст пройшов перевірку', lgDocNo: 'Увесь текст перевірено, потрібне доопрацювання', lgRepair: (a, b) => `Доопрацьовую позначені місця: ${a} з ${b}`,
+    lgFail: 'Обробка перервалася через помилку', lgCancelled: 'Обробку зупинено', lgDetsNo: 'Бракує детекторів, без них текст не перевірити',
+    lgChat: (m) => `Відповідає модель ${m}`, lgChatStop: 'Відповідь зупинено',
+    lgOllama: 'Ollama працює', lgModelOk: (l) => `Модель для ${l === 'en' ? 'англійської' : 'російської та української'} встановлено`, lgModelNo: (l) => `Модель для ${l === 'en' ? 'англійської' : 'російської та української'} не встановлено`,
+    lgNoNet: 'Немає зв’язку з GitHub, оновлення не перевірено', lgUpdLast: 'Встановлено останню версію', lgUpdDirty: 'Файли Verba змінено, оновлення пропущено',
+    lgUpdDeps: 'Не вдалося встановити доповнення для оновлення', lgUpdFail: 'Не вдалося встановити оновлення', lgUpdDone: (v) => `Встановлено версію ${v}, перезапустіть Verba`,
+    lgOther: 'Службове повідомлення', lgOtherWarn: 'Службове попередження',
   }
 };
 
@@ -1302,6 +1250,7 @@ let chats = [];
 let activeMode = 'humanizer';
 let activeChatId = null;
 let isBusy = false;
+let busyTimer = 0;
 let lastDeletedChat = null;
 let toastTimer = null;
 let consoleLogs = [];
@@ -1310,8 +1259,270 @@ let consoleErrCount = 0;
 let lastSentMsg = '';
 let copySeq = 0;
 let lastUpdateInfo = null;
+let updateReadyVersion = null;
+let lastHealth = null;
+let lastSpeed = null;
+let renderedLang = null;
 
-const t = (k) => (I18N[appConfig.ui_language] || I18N.ru)[k] || k;
+const t = (k, ...args) => {
+  const v = (I18N[appConfig.ui_language] || I18N.ru)[k] ?? I18N.ru[k] ?? k;
+  return typeof v === 'function' ? v(...args) : v;
+};
+
+/* ---------- Text helpers ---------- */
+const DEFAULT_TITLES = new Set(['', 'Без названия', 'Новый хьюманайзер', 'Новый локальный чат',
+  ...Object.values(I18N).flatMap((d) => [d.newText, d.newChat])]);
+function displayTitle(c) {
+  const title = String((c && c.title) || '').trim();
+  return DEFAULT_TITLES.has(title) ? t(c && c.mode === 'chat' ? 'newChat' : 'newText') : title;
+}
+
+function autoTitle(text) {
+  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  if (s.length <= 44) return s;
+  const cut = s.slice(0, 44);
+  return (cut.lastIndexOf(' ') > 20 ? cut.slice(0, cut.lastIndexOf(' ')) : cut).replace(/[\s,;:.-]+$/, '') + '…';
+}
+
+function shortModel(name) {
+  return String(name || '').split('/').pop().replace(/:latest$/, '').replace(/(-i1)?-GGUF(:.*)?$/i, '');
+}
+
+function errKey(raw) {
+  const s = String(raw || '');
+  if (/another job/i.test(s)) return ['eBusy'];
+  const lim = s.match(/exceeds\D*(\d+)/i);
+  if (lim) return ['eLong', lim[1]];
+  if (/cannot be empty/i.test(s)) return ['eEmpty'];
+  if (/invalid options?\b/i.test(s)) return ['eOption'];
+  if (/Remote ollama_base_url/i.test(s)) return ['eRemote'];
+  if (/^Forbidden|Content-Type must/i.test(s)) return ['eAddress'];
+  if (/out of memory|requires more system memory/i.test(s)) return ['eMemory'];
+  if (/timed? ?out/i.test(s)) return ['eTimeout'];
+  if (/HTTP 404|model .*not found/i.test(s)) return ['eModel'];
+  if (/Failed to fetch|NetworkError|Load failed/i.test(s)) return ['eVerba'];
+  if (/ollama|11434|connection refused|urlopen/i.test(s)) return ['eOllama'];
+  return ['eGeneric'];
+}
+const errText = (raw) => t(...errKey(raw));
+
+/* ---------- Motion ---------- */
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+// Plays a one-off entrance; the class goes away so a later redraw does not replay it.
+function play(el, cls) {
+  if (!el || !el.isConnected || calm.matches) return;
+  el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+  clearTimeout(el[cls]); el[cls] = setTimeout(() => el.classList.remove(cls), 1400);
+}
+function stagger(box) { [...box.children].forEach((el, i) => el.style.setProperty('--i', Math.min(i, 9))); }
+function withCrossfade(change) {
+  if (calm.matches || document.hidden || !document.startViewTransition) { change(); return; }
+  const vt = document.startViewTransition(change);
+  vt.ready.catch(() => {}); vt.finished.catch(() => {});
+}
+let countRun = 0;
+function countTo(el, value, suffix) {
+  const run = ++countRun, done = () => { if (run === countRun) el.textContent = value + suffix; };
+  if (calm.matches || document.hidden || !(value > 0)) { done(); return; }
+  const from = performance.now(), whole = Number.isInteger(value);
+  const step = (now) => {
+    if (run !== countRun) return;
+    const k = Math.min(1, (now - from) / 700), v = value * (1 - (1 - k) ** 3);
+    if (k >= 1) { done(); return; }
+    el.textContent = (whole ? Math.round(v) : v.toFixed(1)) + suffix; requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step); setTimeout(() => { if (run === countRun && document.hidden) { countRun++; el.textContent = value + suffix; } }, 900);
+}
+let progressNow = 0;
+function setProgress(pct) { progressNow = pct; $('progress-fill').style.setProperty('--p', pct / 100); }
+function setProgressText(text) {
+  const el = $('progress-text');
+  if (el.textContent === text) return;
+  el.textContent = text; play(el, 'a-fade');
+}
+function placeModeThumb() {
+  const btn = document.querySelector('.mode-btn.active'), box = btn.parentElement;
+  if (!btn.offsetWidth) return;
+  box.style.setProperty('--x', btn.offsetLeft + 'px'); box.style.setProperty('--w', btn.offsetWidth + 'px');
+  if (!box.classList.contains('ready')) requestAnimationFrame(() => box.classList.add('ready'));
+}
+
+function failNote(res) {
+  return ((res && res.detector_notes) || []).find((n) => /^ОШИБКА:/.test(String(n))) || '';
+}
+
+/* ---------- Readiness ---------- */
+const meaningOf = (res) => (Array.isArray(res && res.meaning_warnings) ? res.meaning_warnings.filter(Boolean) : []);
+// A text is green only when the server passed it: a green light alone is not enough.
+function lightOf(res) {
+  if (failNote(res)) return 'red';
+  if (res.status === 'CANCELLED') return 'yellow';
+  const light = res.traffic_light || (res.status === 'READY' ? 'green' : 'yellow');
+  const blocked = meaningOf(res).length > 0 || (res.isCheckOnly ? res.passed === false : !!res.status && res.status !== 'READY');
+  return light === 'green' && blocked ? 'yellow' : light;
+}
+
+// These two are shown for reference only: they never decide whether a text passes.
+const isDiagDet = (key) => key === 'mage' || key === 'fast_detectgpt';
+// Short English texts (under 80 words) are checked by fewer detectors, as in server.py.
+const isShortEn = (res) => typeof (res.all_detectors || {}).xlm !== 'number' && String(res.text || '').trim().split(/\s+/).length < 80;
+function detectorDefs(res) {
+  const p = appConfig.chat || {};
+  return [
+    ['desklib', 'Desklib', p.target_desklib_pct ?? 18],
+    ['raid_mage', 'RAID+MAGE', res && isShortEn(res) ? 20 : p.target_raid_mage_pct ?? 15],
+    ['superannotate', 'SuperAnnotate', p.target_superannotate_pct ?? 25],
+    ['mage', 'MAGE', p.target_mage_pct ?? 25],
+    ['radar', 'RADAR', p.target_radar_pct ?? 30],
+    ['modernbert', 'ModernBERT', p.target_modernbert_pct ?? 25],
+    ['roberta', 'RoBERTa', p.target_roberta_pct ?? 25],
+    ['fast_detectgpt', 'Fast-DetectGPT', p.target_fast_detectgpt_pct ?? 35],
+    ['xlm', 'XLM-RoBERTa (RU/UK)', p.target_ai_pct_ru_uk ?? 10],
+  ];
+}
+
+const NOTE_REASONS = [
+  [/детектор\S*\s+недоступ\S*\s*[:(]\s*([^).]+)/i, 'whyNoDet'], [/абзацев: было (\d+), стало (\d+)/i, 'whyParas'],
+  [/ритм предложений слишком ровный/i, 'whyRhythm'], [/слишком длинные в среднем \((\d+)/i, 'whyAvg'], [/слишком длинное предложение \((\d+)/i, 'whyLong'],
+];
+function notReadyReasons(res) {
+  const out = [];
+  if (meaningOf(res).length) out.push(t('whyMeaning'));
+  const dets = res.all_detectors || {};
+  const short = isShortEn(res);
+  const strict = !short && (appConfig.chat || {}).strict_paraphrase_gate !== false;
+  for (const [key, label, max] of detectorDefs(res)) {
+    if (isDiagDet(key) || (short && key === 'desklib') || (!strict && (key === 'radar' || key === 'modernbert'))) continue;
+    if (typeof dets[key] === 'number' && dets[key] > max) out.push(t('whyDet', label, dets[key], max));
+  }
+  for (const note of [].concat(res.detector_notes || [], res.repair_instructions || [])) {
+    for (const [re, key] of NOTE_REASONS) { const m = String(note).match(re); if (m) out.push(t(key, ...m.slice(1))); }
+  }
+  if ((res.kept_original || []).length) out.push(t('whyKept', res.kept_original.length));
+  if (!out.length && !res.isCheckOnly) out.push(t('whyOther'));
+  return [...new Set(out)];
+}
+
+const MEANING = [
+  [/^пропали числа:\s*(.+)/i, 'mNumLost'], [/^появились лишние числа:\s*(.+)/i, 'mNumNew'], [/^изменился порядок чисел:\s*(.+)/i, 'mNumOrder'],
+  [/^пропали имена\S*:\s*(.+)/i, 'mNameLost'], [/^появились \S+ имена\S*:\s*(.+)/i, 'mNameNew'], [/^изменился порядок им/i, 'mNameOrder'],
+  [/^возможна смена отрицания/i, 'mNegSwap'], [/^потеряно отрицание/i, 'mNegLost'], [/^появилось лишнее отрицание/i, 'mNegNew'],
+  [/^потеряно ограничение/i, 'mOnlyLost'], [/^появилось лишнее ограничение/i, 'mOnlyNew'], [/^изменилось приближение/i, 'mApprox'],
+  [/^изменилась нижняя граница/i, 'mMin'], [/^изменилась верхняя граница/i, 'mMax'], [/^изменилась обязательность/i, 'mMust'], [/^изменилась модальность/i, 'mMay'],
+];
+function meaningReason(raw) {
+  const s = String(raw || '').trim();
+  for (const [re, key] of MEANING) { const m = s.match(re); if (m) return t(key, (m[1] || '').replaceAll('->', '→')); }
+  return s && renderedLang === 'ru' ? s[0].toUpperCase() + s.slice(1) : t('mOther');
+}
+function renderMeaning(items, sourceText, onCompare) {
+  const box = document.createElement('section'); box.className = 'meaning';
+  const h = document.createElement('h3'); h.textContent = t('meanTitle'); box.append(h);
+  const add = (w) => {
+    const item = document.createElement('div'); item.className = 'meaning-item';
+    const why = document.createElement('div'); why.className = 'meaning-why'; why.textContent = meaningReason(w.reason); item.append(why);
+    const a = String(w.original || '').trim(), b = String(w.rewritten || '').trim();
+    // For whole-text findings the server sends only the first 200 characters, which do not show the place.
+    const wholeText = [...String(w.original || '')].length >= 200 && String(sourceText || '').trim().startsWith(a);
+    if ((a || b) && !wholeText) {
+      const dl = document.createElement('dl');
+      for (const [key, text] of [['meanBefore', a], ['meanAfter', b]]) {
+        const dt = document.createElement('dt'); dt.textContent = t(key);
+        const dd = document.createElement('dd'); dd.textContent = text || '—';
+        dl.append(dt, dd);
+      }
+      item.append(dl);
+    }
+    if (wholeText && onCompare) item.append(makeBtn('btn sm', t('meanCompare'), onCompare));
+    box.append(item);
+  };
+  items.slice(0, 4).forEach(add);
+  if (items.length > 4) {
+    const more = makeBtn('btn sm quiet', t('showMore', items.length - 4), () => { more.remove(); items.slice(4).forEach(add); });
+    box.append(more);
+  }
+  return box;
+}
+
+/* ---------- Storage notices ---------- */
+const notices = [];
+function renderNotices() {
+  const box = $('notices'); box.textContent = '';
+  for (const n of notices.filter((x) => !x.closed)) {
+    const row = document.createElement('div'); row.className = 'notice';
+    const text = document.createElement('span'); text.textContent = t(n.key, ...n.args);
+    if (!n.shown) { n.shown = true; row.classList.add('a-rise'); }
+    row.append(icon('alert'), text, makeBtn('btn sm quiet', t('close'), () => { n.closed = true; renderNotices(); }));
+    box.append(row);
+  }
+}
+function addNotice(key, ...args) {
+  const id = JSON.stringify([key, ...args]);
+  if (notices.some((n) => n.id === id)) return;
+  notices.push({ id, key, args, closed: false });
+  renderNotices();
+}
+function noteStorage(data) {
+  if (!data) return;
+  if (data.corrupted_backup) addNotice('ntcChats', String(data.corrupted_backup));
+  for (const raw of Array.isArray(data.warnings) ? data.warnings : []) {
+    const s = String(raw);
+    addLog('WARN', s);
+    let m;
+    if ((m = s.match(/^Чат «([\s\S]*)» превысил лимит (\d+)/))) addNotice('ntcMsgs', m[1], m[2]);
+    else if ((m = s.match(/^Превышен лимит (\d+) чатов/))) addNotice('ntcLimit', m[1]);
+    else if ((m = s.match(/^Повреждённый файл чатов сохранён как (.+?)\.?$/))) addNotice('ntcChats', m[1]);
+  }
+}
+
+function waveOf(p) {
+  const m = String(p.message || '').match(/wave (\d+)\/(\d+) part (\d+)\/(\d+) traj (\d+)\/(\d+)(?: round (\d+)\/(\d+))?/);
+  if (!m) return null;
+  const [n, max, part, parts, traj, trajs, round, rounds] = m.slice(1).map((x) => Number(x) || 1);
+  const inTraj = Math.min(1, (round - 1) / rounds);
+  const inWave = (part - 1 + (traj - 1 + inTraj) / trajs) / parts;
+  return { n, max, share: (n - 1 + inWave) / max };
+}
+
+function progressPercent(p) {
+  const wave = waveOf(p);
+  const share = wave ? wave.share : (Number(p.current) || 0) / Math.max(1, Number(p.total) || 0);
+  return Math.min(98, Math.max(6, Math.round(share * 100)));
+}
+
+function progressText(p) {
+  const fix = String(p.message || '').match(/^Auto-repair\D*(\d+)\/(\d+)/i);
+  if (fix) return t('fixStep', fix[1], fix[2]);
+  const wave = waveOf(p);
+  if (wave) return t('pass', wave.n, wave.max);
+  const total = Math.round(Number(p.total) || 0);
+  if (total < 1) return t('working');
+  return t('step', Math.min(total, Math.max(1, Math.round(Number(p.current) || 0))), total);
+}
+
+const REASONS = [
+  [/^Длинное предложение \((\d+)/, 'rLong'], [/^AI-клише:\s*(.+)/, 'rCliche'], [/^Everything in threes/i, 'rThrees'],
+  [/^AI Vocab:\s*(.+)/i, 'rVocab'], [/^Хвост -ing/, 'rIng'], [/^Шаблонный AI-зачин/, 'rOpening'], [/Not just X/i, 'rNotJust'],
+  [/Phantom Experts/i, 'rExperts'], [/Empty Commentary/i, 'rEmpty'], [/Sales-Pitch/i, 'rSales'], [/Formulaic Metaphor/i, 'rMetaphor'],
+  [/^Нейродетектор\D*(\d+)%/, 'rNeural'],
+];
+function reasonText(raw) {
+  const s = String(raw || '');
+  if (/^(RAID\+MAGE|RoBERTa|RADAR|XLM-RoBERTa): \d+%/.test(s)) return s;
+  for (const [re, key] of REASONS) { const m = s.match(re); if (m) return t(key, m[1]); }
+  return t('rOther');
+}
+const reasonList = (s) => [...new Set((s.reasons || []).map(reasonText))].join('; ');
+
+function buildAdvice(res) {
+  if (!res || failNote(res) || res.status === 'CANCELLED' || lightOf(res) === 'green') return '';
+  const rank = { red: 0, yellow: 1 };
+  const marked = (res.sentence_audit || []).filter((s) => s.grade in rank).sort((a, b) => rank[a.grade] - rank[b.grade]).slice(0, 4);
+  if (!marked.length) return '';
+  const cut = (x) => (x.length > 90 ? x.slice(0, 88).trimEnd() + '…' : x);
+  const lines = marked.map((s) => `«${cut(String(s.sentence || '').trim())}»\n${reasonList(s) || t('rOther')}`);
+  return [t(res.isCheckOnly ? 'adviceRun' : meaningOf(res).length ? 'adviceRepeat' : 'adviceFix'), ...lines].join('\n\n');
+}
 
 function showToast(msg, undoFn = null) {
   const el = $('toast');
@@ -1322,6 +1533,21 @@ function showToast(msg, undoFn = null) {
   el.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.hidden = true; }, undoFn ? 5200 : 2400);
+}
+
+/* ---------- Icons ---------- */
+function icon(name) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('class', 'i'); svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(ns, 'use'); use.setAttribute('href', '#i-' + name);
+  svg.append(use);
+  return svg;
+}
+function makeBtn(cls, label, onClick, iconName) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.onclick = onClick;
+  if (iconName) b.append(icon(iconName));
+  b.append(label);
+  return b;
 }
 
 /* ---------- Modern Web Guidance: Copy Button ---------- */
@@ -1378,7 +1604,8 @@ if ('CommandEvent' in window) {
   });
 }
 
-function makeCopyControl(targetId, label = 'Копировать', dark = false) {
+function makeCopyControl(targetId, dark = false) {
+  const label = t('copy');
   const wrap = document.createElement('span');
   wrap.className = 'copy';
   const btn = document.createElement('button');
@@ -1387,7 +1614,7 @@ function makeCopyControl(targetId, label = 'Копировать', dark = false)
   btn.setAttribute('command', '--copy');
   btn.setAttribute('commandfor', targetId);
   btn.setAttribute('aria-label', label);
-  btn.textContent = label;
+  btn.append(icon('copy'), label);
   const tip = document.createElement('span');
   tip.className = 'tip';
   tip.setAttribute('role', 'status');
@@ -1397,17 +1624,21 @@ function makeCopyControl(targetId, label = 'Копировать', dark = false)
 
 /* ---------- Safe DOM Markdown ---------- */
 function appendInlineMarkdown(parent, text) {
-  const re = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g;
+  const re = /(`[^`]+`|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|\*\*[^*]+\*\*|\*[^*\s][^*]*\*)/g;
   let last = 0, m;
   while ((m = re.exec(text)) !== null) {
     if (m.index > last) parent.append(document.createTextNode(text.slice(last, m.index)));
     const tok = m[0];
     if (tok.startsWith('`')) {
       const code = document.createElement('code'); code.className = 'inline-code'; code.textContent = tok.slice(1, -1); parent.append(code);
+    } else if (tok.startsWith('[')) {
+      const cut = tok.indexOf('](');
+      const a = document.createElement('a'); a.href = tok.slice(cut + 2, -1); a.target = '_blank'; a.rel = 'noopener noreferrer';
+      appendInlineMarkdown(a, tok.slice(1, cut)); parent.append(a);
     } else if (tok.startsWith('**')) {
-      const b = document.createElement('strong'); b.textContent = tok.slice(2, -2); parent.append(b);
+      const b = document.createElement('strong'); appendInlineMarkdown(b, tok.slice(2, -2)); parent.append(b);
     } else {
-      const em = document.createElement('em'); em.textContent = tok.slice(1, -1); parent.append(em);
+      const em = document.createElement('em'); appendInlineMarkdown(em, tok.slice(1, -1)); parent.append(em);
     }
     last = m.index + tok.length;
   }
@@ -1426,14 +1657,15 @@ function renderMarkdownSafe(container, rawText) {
     for (const rawLine of block.split('\n')) {
       const line = rawLine.trimEnd();
       if (!line.trim()) { flush(); continue; }
-      const h = line.match(/^(#{1,3})\s+(.*)$/);
-      if (h) { flush(); const el = document.createElement('h' + h[1].length); appendInlineMarkdown(el, h[2]); container.append(el); continue; }
+      if (/^\s*([-*_])(\s*\1){2,}$/.test(line)) { flush(); container.append(document.createElement('hr')); continue; }
+      const h = line.match(/^(#{1,6})\s+(.*)$/);
+      if (h) { flush(); const el = document.createElement('h' + Math.min(3, h[1].length)); appendInlineMarkdown(el, h[2]); container.append(el); continue; }
       const bq = line.match(/^>\s?(.*)$/);
       if (bq) { flush(); const el = document.createElement('blockquote'); appendInlineMarkdown(el, bq[1]); container.append(el); continue; }
       const ul = line.match(/^\s*[-*+]\s+(.*)$/);
       if (ul) { if (listType !== 'ul') { flush(); listEl = document.createElement('ul'); listType = 'ul'; } const li = document.createElement('li'); appendInlineMarkdown(li, ul[1]); listEl.append(li); continue; }
       const ol = line.match(/^\s*\d+[.)]\s+(.*)$/);
-      if (ol) { if (listType !== 'ol') { flush(); listEl = document.createElement('ol'); listType = 'ol'; } const li = document.createElement('li'); appendInlineMarkdown(li, ol[1]); listEl.append(li); continue; }
+      if (ol) { if (listType !== 'ol') { flush(); listEl = document.createElement('ol'); listEl.start = parseInt(line, 10) || 1; listType = 'ol'; } const li = document.createElement('li'); appendInlineMarkdown(li, ol[1]); listEl.append(li); continue; }
       flush(); const p = document.createElement('p'); appendInlineMarkdown(p, line); container.append(p);
     }
     flush();
@@ -1444,8 +1676,8 @@ function renderMarkdownSafe(container, rawText) {
     const cid = 'cb-' + (++copySeq);
     const wrap = document.createElement('div'); wrap.className = 'code-block-wrap';
     const head = document.createElement('div'); head.className = 'code-block-head';
-    const l = document.createElement('span'); l.textContent = match[1] || 'code';
-    head.append(l, makeCopyControl(cid, 'Копировать', true));
+    const l = document.createElement('span'); l.textContent = match[1] || t('code');
+    head.append(l, makeCopyControl(cid, true));
     const pre = document.createElement('pre');
     const code = document.createElement('code'); code.id = cid; code.textContent = match[2].replace(/\n$/, '');
     pre.append(code); wrap.append(head, pre); container.append(wrap);
@@ -1464,14 +1696,25 @@ function applyTheme(theme) {
     meta.content = 'light dark';
     try { localStorage.removeItem('color-scheme'); } catch {}
   }
-  const labels = { system: '◐ Auto (ПК)', dark: '☾ Dark', light: '☀ Light' };
-  $('btn-theme-cycle').textContent = labels[theme] || '◐ Auto (ПК)';
+  $('theme-label').textContent = `${t('theme')}: ${t({ dark: 'themeDark', light: 'themeLight' }[theme] || 'themeAuto').toLowerCase()}`;
+  $('theme-icon').setAttribute('href', { dark: '#i-moon', light: '#i-sun' }[theme] || '#i-screen');
 }
 
 function applyUiLang() {
-  document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.getAttribute('data-i18n')); });
-  $('ui-lang-select').value = appConfig.ui_language || 'ru';
-  syncModeUI();
+  const lang = I18N[appConfig.ui_language] ? appConfig.ui_language : 'ru';
+  const changed = renderedLang !== null && renderedLang !== lang;
+  renderedLang = lang;
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-ph]').forEach((el) => { el.placeholder = t(el.dataset.i18nPh); });
+  document.querySelectorAll('[data-i18n-title]').forEach((el) => { el.title = t(el.dataset.i18nTitle); });
+  document.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
+  $('ui-lang-select').value = lang;
+  applyTheme(appConfig.theme || 'system');
+  renderHealth(); renderUpdateState(); renderNotices(); updateProfileLabel(); updateComposerMeta(); syncModeUI();
+  if (!changed) return;
+  loadModels(); renderChatList(); updateInspector(); renderConsole();
+  if (!isBusy) renderStream(true);
 }
 
 function syncSlider(el) {
@@ -1480,97 +1723,116 @@ function syncSlider(el) {
   el.style.setProperty('--control-value', el.value);
 }
 
-/* ---------- GitHub Auto-Updater UI ---------- */
-function renderUpdateInfo(info) {
-  lastUpdateInfo = info;
-  if (info.current_version) $('app-version').textContent = 'v' + info.current_version;
-  const box = $('upd-status-box');
-  const applyBtn = $('btn-upd-apply');
-  const restartBtn = $('btn-upd-restart');
-  const banner = $('update-banner');
-  const bText = $('update-banner-text');
-  const bBtn = $('btn-banner-action');
-  const quickBtn = $('btn-update-quick');
+/* ---------- Updates ---------- */
+const NO_MANIFEST = /^\(no manifest/;
+const changedFiles = (d) => (Array.isArray(d && d.modified_files) ? d.modified_files.map(String) : []);
+function renderUpdateFiles(files) {
+  const list = $('upd-files'); list.textContent = '';
+  const names = files.filter((f) => f && !NO_MANIFEST.test(f));
+  list.hidden = !names.length;
+  const lines = names.slice(0, 8);
+  if (names.length > 8) lines.push(t('updMore', names.length - 8));
+  for (const text of lines) { const li = document.createElement('li'); li.textContent = text; list.append(li); }
+}
+function renderUpdateState() {
+  const box = $('upd-status-box'), banner = $('update-banner'), bText = $('update-banner-text');
+  const bBtn = $('btn-banner-action'), chip = $('upd-chip');
+  const info = lastUpdateInfo;
+  renderUpdateFiles([]);
+  if (info && info.current_version) $('app-version').textContent = 'v' + info.current_version;
 
-  if (!info.ok) {
-    box.textContent = `Офлайн или GitHub недоступен. Локальная версия: v${info.current_version} (${info.local_sha || 'zip'}).`;
-    applyBtn.hidden = true; restartBtn.hidden = true; banner.hidden = true;
+  if (updateReadyVersion !== null) {
+    $('app-version').textContent = 'v' + updateReadyVersion;
+    box.textContent = bText.textContent = t('updReady', updateReadyVersion);
+    $('btn-upd-apply').hidden = true; $('btn-upd-restart').hidden = false;
+    banner.hidden = false; banner.classList.add('ready');
+    bBtn.textContent = t('restart'); bBtn.onclick = restartVerba;
+    chip.hidden = true;
     return;
   }
 
-  if (info.update_available) {
-    quickBtn.classList.add('has-update');
-    quickBtn.textContent = `↑ v${info.remote_version}`;
-    if (info.is_dirty) {
-      box.textContent = `Доступна версия v${info.remote_version} (${info.remote_sha}), но есть локальные правки (dev mode). Автообновление не затирает ваши файлы.\nПоследний коммит: ${info.commit_message}`;
-      applyBtn.hidden = true;
-      banner.hidden = false; banner.classList.remove('ready');
-      bText.textContent = `GitHub v${info.remote_version} доступен (локальный dev mode не тронут)`;
-      bBtn.textContent = 'Открыть'; bBtn.onclick = () => { $('settings-dialog').showModal(); switchSettingsPane('upd'); };
-    } else {
-      box.textContent = `Доступно обновление: v${info.current_version} → v${info.remote_version} (${info.remote_sha})\n${info.commit_message}`;
-      applyBtn.hidden = false;
-      banner.hidden = false; banner.classList.remove('ready');
-      bText.textContent = `Доступно обновление Verba v${info.remote_version}: ${info.commit_message}`;
-      bBtn.textContent = 'Обновить'; bBtn.onclick = () => applyGithubUpdate();
-    }
-  } else {
-    quickBtn.classList.remove('has-update');
-    quickBtn.textContent = '↻ GitHub';
-    box.textContent = `Актуальная версия v${info.current_version} (${info.local_sha || 'ok'})${info.is_dirty ? ' · dev mode (локальные правки)' : ''}`;
-    applyBtn.hidden = true;
-    banner.hidden = true;
+  const available = !!(info && info.ok && info.update_available);
+  chip.hidden = !available;
+  if (available) chip.textContent = 'v' + info.remote_version;
+  $('btn-upd-restart').hidden = true;
+  $('btn-upd-apply').hidden = !available || !!info.is_dirty;
+  banner.hidden = !available; banner.classList.remove('ready');
+
+  if (!info) { box.textContent = t('updIdle'); return; }
+  if (!info.ok) { box.textContent = t('updOffline', info.current_version || ''); return; }
+  if (!available) { box.textContent = t('updLatest', info.current_version); return; }
+
+  const files = info.is_dirty ? changedFiles(info) : [];
+  renderUpdateFiles(files);
+  box.textContent = info.is_dirty ? t(files.some((f) => NO_MANIFEST.test(f)) ? 'updUnknown' : 'updDirty', info.remote_version)
+    : info.current_version === info.remote_version ? t('updSame', info.remote_version)
+    : t('updNew', info.current_version, info.remote_version);
+  bText.textContent = box.textContent;
+  bBtn.textContent = t(info.is_dirty ? 'open' : 'install');
+  bBtn.onclick = info.is_dirty
+    ? () => { switchSettingsPane('upd'); if (!$('settings-dialog').open) $('settings-dialog').showModal(); }
+    : () => applyUpdate();
+}
+
+async function checkUpdates(autoApply = false) {
+  if (updateReadyVersion !== null) return;
+  $('upd-status-box').textContent = t('updChecking');
+  try {
+    const res = await fetch('/api/update/check');
+    lastUpdateInfo = await res.json();
+  } catch (e) {
+    addLog('WARN', e.message);
+    lastUpdateInfo = { ok: false, current_version: $('app-version').textContent.replace(/^v/, '') };
+  }
+  renderUpdateState();
+  const info = lastUpdateInfo;
+  if (autoApply && info.ok && info.update_available && info.can_auto_update && appConfig.auto_update) {
+    noteLog('i', 'logUpdate', info.remote_version);
+    await applyUpdate();
   }
 }
 
-async function checkGithubUpdates(autoApply = false) {
-  try {
-    const res = await fetch('/api/update/check');
-    const info = await res.json();
-    renderUpdateInfo(info);
-    if (autoApply && info.ok && info.update_available && info.can_auto_update && appConfig.auto_update) {
-      addLog('INFO', `Найдено обновление v${info.remote_version} (${info.remote_sha}) — скачивание…`);
-      await applyGithubUpdate();
-    }
-  } catch {}
-}
-
-async function applyGithubUpdate() {
-  const banner = $('update-banner');
-  const bText = $('update-banner-text');
+async function applyUpdate() {
   const bBtn = $('btn-banner-action');
   $('btn-upd-apply').disabled = true;
   bBtn.disabled = true;
-  bBtn.textContent = 'Загрузка…';
+  bBtn.textContent = t('loading');
+  let message = '';
+  let files = [];
   try {
     const res = await fetch('/api/update/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     const data = await res.json();
     if (data.ok && data.updated) {
-      $('app-version').textContent = 'v' + (data.new_version || '');
-      $('upd-status-box').textContent = data.message;
-      $('btn-upd-apply').hidden = true;
-      $('btn-upd-restart').hidden = false;
-      banner.hidden = false; banner.classList.add('ready');
-      bText.textContent = data.message;
-      bBtn.textContent = 'Перезапустить';
-      bBtn.onclick = restartVerba;
-      showToast(data.message);
-    } else {
-      $('upd-status-box').textContent = data.message || data.error || 'Не удалось обновить';
-      showToast(data.message || data.error || 'Ошибка обновления');
-      bBtn.textContent = 'Повторить';
+      updateReadyVersion = data.new_version || (lastUpdateInfo || {}).remote_version || '';
+      renderUpdateState();
+      showToast(t('updReady', updateReadyVersion));
+      return;
     }
+    addLog('WARN', data.message || data.error || data.reason || 'update failed');
+    const current = (lastUpdateInfo || {}).current_version || '';
+    files = changedFiles(data);
+    message = data.reason === 'up_to_date' ? t('updLatest', current)
+      : data.reason === 'dirty_worktree' ? t(changedFiles(data).some((f) => NO_MANIFEST.test(f)) ? 'updUnknownFail' : 'updDirtyFail')
+      : data.reason === 'offline' ? t('updOffline', current) : t('updFail');
   } catch (e) {
-    showToast('Ошибка обновления: ' + e.message);
+    addLog('ERROR', e.message);
+    message = t('updFail');
   } finally {
     $('btn-upd-apply').disabled = false;
     bBtn.disabled = false;
   }
+  $('upd-status-box').textContent = message;
+  renderUpdateFiles(files);
+  showToast(message);
+  bBtn.textContent = t('retry');
 }
 
 async function restartVerba() {
-  try { await fetch('/api/update/restart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch {}
-  showToast('Перезапуск Verba…');
+  try {
+    const res = await fetch('/api/update/restart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    if (res.status === 409) { showToast(t('eBusy')); return; }
+  } catch {}
+  showToast(t('restarting'));
   setTimeout(() => location.reload(), 1400);
 }
 
@@ -1598,15 +1860,16 @@ function defaultChatSettings() {
 async function persistChat(chat) {
   chat.updated_at = Date.now() / 1000;
   try {
-    await fetch('/api/chats/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(chat) });
-  } catch (e) { addLog('ERROR', 'Ошибка сохранения чата: ' + e.message); }
+    const res = await fetch('/api/chats/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(chat) });
+    noteStorage(await res.json().catch(() => null));
+  } catch (e) { addLog('ERROR', e.message); }
 }
 
 function createNewChat(mode = activeMode, switchTo = true) {
   const now = Date.now() / 1000;
   const chat = {
     id: genId(), mode,
-    title: mode === 'humanizer' ? 'Новый хьюманайзер' : 'Новый локальный чат',
+    title: t(mode === 'humanizer' ? 'newText' : 'newChat'),
     created_at: now, updated_at: now, messages: [],
     settings: mode === 'chat' ? defaultChatSettings() : { language: $('text-lang').value || 'auto' },
   };
@@ -1632,29 +1895,29 @@ async function deleteChatById(id) {
     if (!lastDeletedChat) return;
     const restored = lastDeletedChat; lastDeletedChat = null;
     chats.unshift(restored);
-    await fetch('/api/chats/restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(restored) });
+    const res = await fetch('/api/chats/restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(restored) });
+    noteStorage(await res.json().catch(() => null));
     activeMode = restored.mode; activeChatId = restored.id;
     syncModeUI(); renderChatList(); renderStream(); showToast(t('undone'));
   });
 }
 
+const listedChats = new Set(); let listedOnce = false;
 function renderChatList() {
   const list = $('chat-list');
   list.textContent = '';
   const q = $('chat-search').value.trim().toLowerCase();
-  $('count-humanizer').textContent = chats.filter((c) => c.mode === 'humanizer').length;
-  $('count-chat').textContent = chats.filter((c) => c.mode === 'chat').length;
 
   const filtered = chats.filter((c) => {
     if (c.mode !== activeMode) return false;
     if (!q) return true;
-    return (c.title || '').toLowerCase().includes(q) || (c.messages || []).some((m) => String(m.text || m.content || '').toLowerCase().includes(q));
+    return displayTitle(c).toLowerCase().includes(q) || (c.messages || []).some((m) => String(m.text || m.content || '').toLowerCase().includes(q));
   });
 
   if (!filtered.length) {
     const empty = document.createElement('div');
-    empty.style.cssText = 'padding:24px 12px;font-size:12.5px;color:var(--muted);text-align:center';
-    empty.textContent = q ? 'Ничего не найдено' : 'Чатов пока нет — нажмите +';
+    empty.className = 'list-empty';
+    empty.textContent = t(q ? 'nothingFound' : (activeMode === 'chat' ? 'emptyChats' : 'emptyTexts'));
     list.append(empty);
     return;
   }
@@ -1663,37 +1926,36 @@ function renderChatList() {
     const row = document.createElement('div');
     row.className = 'chat-item' + (c.id === activeChatId ? ' active' : '');
     row.dataset.mode = c.mode;
+    if (!listedChats.has(c.id)) { listedChats.add(c.id); if (listedOnce) row.classList.add('a-rise'); }
     row.setAttribute('role', 'button');
     row.tabIndex = 0;
 
-    const av = document.createElement('div');
-    av.className = 'chat-avatar';
-    av.textContent = c.mode === 'humanizer' ? '✦' : '◈';
+    const title = document.createElement('span'); title.className = 'chat-item-title'; title.textContent = displayTitle(c); title.title = title.textContent;
+    row.append(title);
 
-    const main = document.createElement('div');
-    main.className = 'chat-item-main';
-    const title = document.createElement('div'); title.className = 'chat-item-title'; title.textContent = c.title || 'Без названия';
-    const meta = document.createElement('div'); meta.className = 'chat-item-meta';
-    const n = (c.messages || []).length;
-    meta.textContent = c.mode === 'chat' ? `${(c.settings?.model || 'dolphin3:8b').split(':')[0]} · ${n} сообщ.` : `${n} запусков`;
-    main.append(title, meta);
+    const last = c.mode === 'humanizer' && (c.messages || []).findLast((m) => m.role === 'result' && m.data);
+    const pct = last ? (last.data.isCheckOnly ? last.data.score_pct : last.data.ai_score_after) : null;
+    if (pct !== null && pct !== undefined && pct !== '' && !failNote(last.data) && last.data.status !== 'CANCELLED') {
+      const score = document.createElement('span'); score.className = 'chat-item-score tabular';
+      const dot = document.createElement('i'); dot.className = 'dot ' + lightOf(last.data);
+      score.append(dot, pct + '%'); row.append(score);
+    }
 
     const acts = document.createElement('div'); acts.className = 'chat-item-actions';
-    const ren = document.createElement('button'); ren.type = 'button'; ren.className = 'icon-btn-sm'; ren.title = 'Переименовать'; ren.textContent = '✎';
-    ren.onclick = (e) => {
+    const ren = makeBtn('icon-btn-sm', '', (e) => {
       e.stopPropagation();
-      const name = prompt('Новое название чата:', c.title);
+      const name = prompt(t('renamePrompt'), displayTitle(c));
       if (name && name.trim()) { c.title = name.trim().slice(0, 120); persistChat(c); renderChatList(); if (c.id === activeChatId) $('thread-title').value = c.title; }
-    };
-    const del = document.createElement('button'); del.type = 'button'; del.className = 'icon-btn-sm'; del.title = 'Удалить'; del.textContent = '✕';
-    del.onclick = (e) => { e.stopPropagation(); deleteChatById(c.id); };
-    acts.append(ren, del);
+    }, 'pencil');
+    const del = makeBtn('icon-btn-sm', '', (e) => { e.stopPropagation(); deleteChatById(c.id); }, 'trash');
+    for (const [b, key] of [[ren, 'rename'], [del, 'del']]) { b.title = t(key); b.setAttribute('aria-label', t(key)); b.onkeydown = (e) => e.stopPropagation(); }
+    acts.append(ren, del); row.append(acts);
 
-    row.append(av, main, acts);
-    row.onclick = () => { activeChatId = c.id; syncModeUI(); renderChatList(); renderStream(); updateInspector(); };
+    row.onclick = () => { activeChatId = c.id; $('app-shell').classList.remove('left-open'); syncModeUI(); renderChatList(); renderStream(); updateInspector(); };
     row.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); row.click(); } };
     list.append(row);
   }
+  listedOnce = true;
 }
 
 function syncModeUI() {
@@ -1702,6 +1964,7 @@ function syncModeUI() {
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-selected', on ? 'true' : 'false');
   });
+  placeModeThumb();
   const isHum = activeMode === 'humanizer';
   $('bar-hum-controls').hidden = !isHum;
   $('bar-chat-controls').hidden = isHum;
@@ -1709,26 +1972,15 @@ function syncModeUI() {
   $('insp-chat').hidden = isHum;
   $('btn-hum-check').hidden = !isHum;
   $('btn-chat-clear').hidden = isHum;
-  $('speed-pill').hidden = isHum;
+  $('speed-pill').hidden = isHum || !lastSpeed;
+  if (lastSpeed) $('speed-pill').textContent = t('speed', lastSpeed);
   const c = activeChat();
-  if (c) $('thread-title').value = c.title || '';
+  if (c) $('thread-title').value = displayTitle(c);
 
-  const mp = $('canvas-mode-pill');
-  if (isHum) {
-    mp.className = 'pill ok'; mp.textContent = '✦ 9 детекторов';
-    $('composer-box').classList.remove('hub');
-    $('composer-input').placeholder = t('phHum');
-    $('btn-send').className = 'btn primary';
-    $('btn-send').textContent = t('humBtn');
-    $('profile-pill').textContent = appConfig.sync_profiles ? 'Sync' : 'Split';
-  } else {
-    mp.className = 'pill hub'; mp.textContent = '◈ Offline';
-    $('composer-box').classList.add('hub');
-    $('composer-input').placeholder = t('phChat');
-    $('btn-send').className = 'btn tg-primary';
-    $('btn-send').textContent = t('chatBtn');
-    syncDeckFromChat();
-  }
+  $('new-label').textContent = t(isHum ? 'newText' : 'newChat');
+  $('composer-input').placeholder = t(isHum ? 'phHum' : 'phChat');
+  $('btn-send').textContent = t(isHum ? 'humBtn' : 'chatBtn');
+  if (!isHum) syncDeckFromChat();
 }
 
 /* ---------- Models & Deck ---------- */
@@ -1741,21 +1993,21 @@ async function loadModels() {
     for (const m of installedModels) {
       const opt = document.createElement('option');
       opt.value = m.name;
-      opt.textContent = `${m.name} (${m.size_gb}G)`;
+      opt.textContent = `${shortModel(m.name)} (${m.size_gb} ${t('gb')})`;
       sel.append(opt);
     }
     if (!installedModels.length) {
-      const opt = document.createElement('option'); opt.value = data.default_chat_model || 'dolphin3:8b'; opt.textContent = 'Ollama модели не найдены'; sel.append(opt);
+      const opt = document.createElement('option'); opt.value = data.default_chat_model || 'dolphin3:8b'; opt.textContent = t('noModels'); sel.append(opt);
     }
     syncDeckFromChat();
-  } catch (e) { addLog('WARN', 'Не удалось загрузить модели: ' + e.message); }
+  } catch (e) { addLog('WARN', e.message); }
 }
 
 function updateUncensoredBadge(modelName) {
   const info = installedModels.find((m) => m.name === modelName);
   const show = info ? info.is_uncensored_hint : /dolphin|uncensored|abliterated/i.test(modelName || '');
   $('uncensored-badge').hidden = !show;
-  $('deck-model-short').textContent = (modelName || 'dolphin3:8b').split(':')[0];
+  $('deck-model-short').textContent = shortModel(modelName);
 }
 
 function syncDeckFromChat() {
@@ -1796,7 +2048,8 @@ function writeDeckToActiveChat() {
   persistChat(c);
 }
 
-/* ---------- 9-Detector Inspector ---------- */
+/* ---------- Inspector ---------- */
+let inspected = null;
 function updateInspector(result = null) {
   if (activeMode !== 'humanizer') return;
   let res = result;
@@ -1808,117 +2061,117 @@ function updateInspector(result = null) {
       }
     }
   }
-  const p = appConfig.chat || {};
-  const defs = [
-    ['desklib', 'Desklib DeBERTa', p.target_desklib_pct ?? 18],
-    ['raid_mage', 'RAID+MAGE ModernBERT', p.target_raid_mage_pct ?? 15],
-    ['superannotate', 'SuperAnnotate RAID', p.target_superannotate_pct ?? 25],
-    ['mage', 'MAGE Longformer', p.target_mage_pct ?? 25],
-    ['radar', 'RADAR-Vicuna-7B', p.target_radar_pct ?? 30],
-    ['modernbert', 'ModernBERT-8K', p.target_modernbert_pct ?? 25],
-    ['roberta', 'RoBERTa EN', p.target_roberta_pct ?? 25],
-    ['fast_detectgpt', 'Fast-DetectGPT', p.target_fast_detectgpt_pct ?? 35],
-    ['xlm', 'XLM-RoBERTa RU/UK', p.target_ai_pct_ru_uk ?? 10],
-  ];
-  const dets = (res && res.all_detectors) || {};
-  const bars = $('detector-bars'); bars.textContent = '';
-
-  for (const [key, label, thr] of defs) {
-    const val = dets[key];
+  const defs = detectorDefs(res);
+  const usable = !!res && !failNote(res) && res.status !== 'CANCELLED';
+  const dets = (usable && res.all_detectors) || {};
+  const has = (v) => v !== null && v !== undefined;
+  const measured = Object.values(dets).some(has);
+  const tally = { g: 0, y: 0, r: 0 };
+  const bars = $('detector-bars'), meter = $('insp-meter'); bars.textContent = ''; meter.textContent = '';
+  const addGroup = (key) => { const g = document.createElement('div'); g.className = 'det-group'; g.textContent = t(key); bars.append(g); };
+  const addRow = ([key, label, thr]) => {
+    const val = dets[key], known = has(val), diag = isDiagDet(key);
+    const cls = !known || diag ? '' : val <= thr ? 'g' : val >= 65 ? 'r' : 'y';
     const row = document.createElement('div'); row.className = 'det-row';
     const top = document.createElement('div'); top.className = 'det-top';
     const nm = document.createElement('span'); nm.className = 'det-name'; nm.textContent = label;
-    const vl = document.createElement('span');
-    let cls = 'na';
-    if (val !== null && val !== undefined) {
-      cls = val <= thr ? 'g' : (val >= 65 ? 'r' : 'y');
-      vl.textContent = `${val}% (≤${thr}%)`;
-    } else vl.textContent = '—';
-    vl.className = 'det-val ' + cls;
-    top.append(nm, vl);
-
-    const bar = document.createElement('div'); bar.className = 'det-bar';
-    const fill = document.createElement('div'); fill.className = 'det-fill ' + (cls === 'na' ? '' : cls);
-    fill.style.width = (val !== null && val !== undefined ? Math.min(100, Math.max(2, val)) : 0) + '%';
-    bar.append(fill); row.append(top, bar); bars.append(row);
+    const vl = document.createElement('span'); vl.className = 'det-val tabular';
+    if (known) { const b = document.createElement('b'); b.className = cls; b.textContent = val + '%'; vl.append(b); if (!diag) vl.append(` / ${thr}%`); }
+    else if (measured) vl.textContent = t('detSkipped');
+    top.append(nm, vl); row.append(top);
+    if (known) {
+      const bar = document.createElement('div'); bar.className = 'det-bar';
+      if (diag) bar.classList.add('plain'); else bar.style.setProperty('--thr', thr + '%');
+      const fill = document.createElement('div'); fill.className = 'det-fill ' + (diag ? 'n' : cls); fill.style.width = Math.min(100, Math.max(2, val)) + '%'; bar.append(fill);
+      row.append(bar);
+    }
+    bars.append(row);
+    if (cls) { tally[cls] += 1; }
+  };
+  const main = defs.filter((d) => !isDiagDet(d[0]));
+  if (!measured) defs.forEach(addRow);
+  else {
+    main.filter((d) => has(dets[d[0]])).forEach(addRow);
+    const diag = defs.filter((d) => isDiagDet(d[0]) && has(dets[d[0]]));
+    if (diag.length) { addGroup('detDiag'); diag.forEach(addRow); }
+    const none = defs.filter((d) => !has(dets[d[0]]));
+    if (none.length) { addGroup('detNone'); const g = document.createElement('div'); g.className = 'det-none'; g.textContent = none.map((d) => d[1]).join(', '); bars.append(g); }
+    for (const c of ['g', 'y', 'r']) for (let i = 0; i < tally[c]; i++) { const seg = document.createElement('i'); seg.className = c; meter.append(seg); }
   }
-
-  const sents = (res && res.sentence_audit) || [];
-  $('stat-green').textContent = sents.filter((s) => s.grade === 'green').length;
-  $('stat-yellow').textContent = sents.filter((s) => s.grade === 'yellow').length;
-  $('stat-red').textContent = sents.filter((s) => s.grade === 'red').length;
+  const score = usable ? (res.isCheckOnly ? res.score_pct : res.ai_score_after) : null;
+  $('insp-summary').hidden = !measured;
+  const fresh = measured && inspected !== res; inspected = res;
+  if (fresh) for (const box of [bars, meter]) { stagger(box); play(box, 'a-grow'); }
+  if (fresh && has(score) && score !== '') countTo($('insp-score'), Number(score), '%');
+  else { countRun++; $('insp-score').textContent = has(score) && score !== '' ? score + '%' : '—'; }
+  $('stat-green').textContent = tally.g;
+  $('stat-yellow').textContent = tally.y;
+  $('stat-red').textContent = tally.r;
 
   const vp = $('insp-verdict-pill');
-  if (!res) { vp.className = 'pill'; vp.textContent = 'Ожидание'; }
-  else if (res.traffic_light === 'green') { vp.className = 'pill ok'; vp.textContent = 'ЗЕЛЁНЫЙ'; }
-  else if (res.traffic_light === 'red') { vp.className = 'pill err'; vp.textContent = 'КРАСНЫЙ'; }
-  else { vp.className = 'pill warn'; vp.textContent = 'ЖЁЛТЫЙ'; }
+  vp.hidden = !res;
+  if (!res || failNote(res)) { vp.className = 'pill'; vp.textContent = t('vNone'); }
+  else if (res.status === 'CANCELLED') { vp.className = 'pill'; vp.textContent = t('resCancelled'); }
+  else if (lightOf(res) === 'green') { vp.className = 'pill ok'; vp.textContent = t('vPass'); }
+  else if (lightOf(res) === 'red') { vp.className = 'pill err'; vp.textContent = t('vHigh'); }
+  else { vp.className = 'pill warn'; vp.textContent = t('vFix'); }
 
-  const rep = (res && res.repair_instructions) || [];
-  $('insp-repair-card').hidden = !rep.length;
-  if (rep.length) $('insp-repair-text').textContent = rep.join('\n\n');
+  const advice = buildAdvice(res);
+  $('insp-repair-card').hidden = !advice;
+  $('insp-repair-text').textContent = advice;
 }
 
 /* ---------- Stream Rendering ---------- */
 function renderHero(container) {
+  const isHum = activeMode === 'humanizer';
   const hero = document.createElement('div'); hero.className = 'hero';
-  const badge = document.createElement('div');
-  const h1 = document.createElement('h1');
-  const p = document.createElement('p');
-  const grid = document.createElement('div'); grid.className = 'starter-grid';
-
-  if (activeMode === 'humanizer') {
-    badge.className = 'hero-badge hum'; badge.textContent = '✦ Verba · 9-Detector Humanizer';
-    h1.textContent = 'Текст, который проходит как живой человек';
-    p.textContent = 'Локальная обработка без облака и кредитов: 9 офлайн-детекторов, включая SuperAnnotate RAID, MAGE Longformer, RADAR-Vicuna-7B и Fast-DetectGPT (уровень ZeroGPT/GPTZero).';
-    const samples = [
-      ['Бизнес-текст EN', 'Small retail businesses rarely struggle because customers dislike their products. More often, they lose cash flow and management time to repetitive back-office tasks that consume nearly half the workweek.'],
-      ['Эссе для колледжа EN', 'Recorded lectures sound convenient on paper, especially for students balancing part-time work. In reality, pausing every few minutes breaks focus and turns three hours of material into a distracted evening.'],
-      ['Короткий русский текст', 'Набор правил ставится за 2 минуты и помогает проверять тексты локально без отправки данных в облако.'],
-    ];
-    for (const [title, text] of samples) {
-      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'starter-card';
-      const st = document.createElement('strong'); st.textContent = title;
-      const sp = document.createElement('span'); sp.textContent = text;
-      btn.append(st, sp); btn.onclick = () => { $('composer-input').value = text; updateComposerMeta(); $('composer-input').focus(); };
-      grid.append(btn);
-    }
-  } else {
-    badge.className = 'hero-badge hub'; badge.textContent = '◈ Verba · Uncensored Local AI';
-    h1.textContent = 'Локальный AI-чат в стиле Telegram macOS';
-    p.textContent = 'Быстрый офлайн-чат с Ollama (dolphin3:8b по умолчанию), тонкой настройкой параметров и переносом любого ответа в Хьюманайзер в 1 клик.';
-    const samples = [
-      ['Разобрать задачу', 'Разложи по шагам, как ускорить локальный Python-сервер с PyTorch на Apple Silicon M4.'],
-      ['Черновик EN', 'Write a concise 150-word professional note explaining why automating inventory updates saves retail managers 10 hours per week.'],
-      ['Написать скрипт', 'Напиши аккуратный bash-скрипт для резервного копирования папки с проверкой свободного места на диске.'],
-    ];
-    for (const [title, text] of samples) {
-      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'starter-card hub';
-      const st = document.createElement('strong'); st.textContent = title;
-      const sp = document.createElement('span'); sp.textContent = text;
-      btn.append(st, sp); btn.onclick = () => { $('composer-input').value = text; updateComposerMeta(); $('composer-input').focus(); };
-      grid.append(btn);
-    }
+  const h1 = document.createElement('h1'); h1.textContent = t(isHum ? 'heroHum' : 'heroChat');
+  hero.append(h1); container.append(hero);
+  for (const [title, text] of t(isHum ? 'samplesHum' : 'samplesChat')) {
+    $('starters').append(makeBtn('btn sm', title, () => { $('composer-input').value = text; updateComposerMeta(); $('composer-input').focus(); }));
   }
-  hero.append(badge, h1, p, grid);
-  container.append(hero);
 }
 
 function renderHumanizerResultCard(msg, container) {
   const res = msg.data || {};
-  const card = document.createElement('article'); card.className = 'msg-assistant';
-  const light = res.traffic_light || (res.status === 'READY' ? 'green' : 'yellow');
+  const card = document.createElement('article'); card.className = 'msg-assistant result-card';
+  const failed = failNote(res);
+  const cancelled = res.status === 'CANCELLED';
+  const light = lightOf(res);
+  const notReady = !failed && !cancelled && light !== 'green';
+  const meaning = cancelled ? [] : meaningOf(res);
   const verdict = document.createElement('div'); verdict.className = 'verdict-bar ' + light;
-  const labels = {
-    green: 'ЗЕЛЁНЫЙ · ГОТОВО (все активные детекторы пройдены)',
-    yellow: 'ЖЁЛТЫЙ · ТРЕБУЕТ ДОРАБОТКИ',
-    red: 'КРАСНЫЙ · ВЫСОКИЙ AI-СЛЕД',
-  };
   const vLeft = document.createElement('span');
-  vLeft.textContent = res.isCheckOnly ? `ПРОВЕРКА: ${light.toUpperCase()}` : (res.status === 'CANCELLED' ? 'ОТМЕНЕНО' : (labels[light] || res.status));
-  const vRight = document.createElement('span'); vRight.className = 'tabular'; vRight.style.marginInlineStart = 'auto';
-  vRight.textContent = res.isCheckOnly ? `AI: ${res.score_pct ?? 0}%` : `${res.ai_score_before ?? '?'}% → ${res.ai_score_after ?? '?'}% · ${res.passes_used ?? 0} прох.`;
-  verdict.append(vLeft, vRight); card.append(verdict);
+  vLeft.textContent = t(failed ? 'resFailed' : cancelled ? 'resCancelled' : notReady && !res.isCheckOnly ? 'resNotReady' : ({ green: 'resPass', red: 'resHigh' }[light] || 'resFix'));
+  verdict.append(icon(light === 'green' ? 'ok' : 'alert'), vLeft); card.append(verdict);
+
+  if (failed) {
+    const note = document.createElement('p'); note.textContent = errText(failed) + '.';
+    const acts = document.createElement('div'); acts.className = 'msg-actions';
+    const again = makeBtn('btn sm', t('repeat'), () => runHumanizer(msg.sourceText || res.text || '', !!res.isCheckOnly), 'redo');
+    acts.append(again); card.append(note, acts); container.append(card);
+    return;
+  }
+
+  const num = (v) => v !== null && v !== undefined && v !== '';
+  const scores = [];
+  if (res.isCheckOnly) { if (num(res.score_pct)) scores.push(t('aiScore', res.score_pct)); }
+  else if (!cancelled) {
+    // ai_score_before is a rules-only estimate, so it is not comparable with the detector-based score after.
+    if (num(res.ai_score_after)) scores.push(t('aiScore', res.ai_score_after));
+    if (res.passes_used) scores.push(t('passes', res.passes_used));
+  }
+  const vRight = document.createElement('span'); vRight.className = 'tabular';
+  vRight.textContent = scores.join(' · ');
+  verdict.append(vRight);
+
+  const reasons = notReady ? notReadyReasons(res) : [];
+  if (reasons.length) {
+    const ul = document.createElement('ul'); ul.className = 'why-list';
+    for (const text of reasons) { const li = document.createElement('li'); li.textContent = text; ul.append(li); }
+    card.append(ul);
+  }
+  if (meaning.length) card.append(renderMeaning(meaning, msg.sourceText, msg.sourceText ? () => tabsRow.lastElementChild.click() : null));
 
   const tabsRow = document.createElement('div'); tabsRow.className = 'card-tabs'; tabsRow.setAttribute('role', 'tablist');
   const panelOut = document.createElement('div');
@@ -1933,73 +2186,76 @@ function renderHumanizerResultCard(msg, container) {
   if (sents.length) {
     const wrap = document.createElement('div'); wrap.className = 'paper-out';
     const detail = document.createElement('div'); detail.className = 'sent-detail';
-    detail.textContent = 'Нажмите на предложение для разбора оценок и причин.';
+    detail.textContent = t('sentHint');
     sents.forEach((s) => {
       const chip = document.createElement('span'); chip.className = 'sent-chip ' + (s.grade || 'green'); chip.textContent = s.sentence;
       chip.onclick = () => {
-        const why = (s.reasons && s.reasons.length) ? s.reasons.join(' · ') : 'Чисто — AI-паттернов не найдено';
-        detail.textContent = `#${s.index} [${(s.grade || 'green').toUpperCase()} · ${s.ai_pct ?? 0}%]: ${why}`;
+        wrap.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); chip.classList.add('on');
+        const why = reasonList(s) || t(s.grade === 'red' || s.grade === 'yellow' ? 'rOther' : 'sentClean');
+        detail.textContent = `${t('sentDetail', s.index, s.ai_pct ?? 0)}: ${why}`;
       };
       wrap.append(chip, document.createTextNode(' '));
     });
     panelSents.append(wrap, detail);
   } else {
-    const note = document.createElement('div'); note.style.cssText = 'font-size:12.5px;color:var(--muted);padding:8px 0';
-    note.textContent = 'Подсветка появится после полной проверки нейродетекторами.';
+    const note = document.createElement('div'); note.className = 'sent-detail';
+    note.textContent = t('sentNone');
     panelSents.append(note);
   }
 
   if (!res.isCheckOnly && msg.sourceText) {
     const dgrid = document.createElement('div'); dgrid.className = 'diff-grid';
-    const l = document.createElement('div'); const ll = document.createElement('div'); ll.className = 'diff-col-label'; ll.textContent = 'Исходник';
-    const lp = document.createElement('div'); lp.className = 'paper-out'; lp.style.fontSize = '13px'; lp.textContent = msg.sourceText; l.append(ll, lp);
-    const r = document.createElement('div'); const rl = document.createElement('div'); rl.className = 'diff-col-label'; rl.textContent = 'Результат';
-    const rp = document.createElement('div'); rp.className = 'paper-out'; rp.style.fontSize = '13px'; rp.textContent = res.text || ''; r.append(rl, rp);
+    const l = document.createElement('div'); const ll = document.createElement('div'); ll.className = 'diff-col-label'; ll.textContent = t('before');
+    const lp = document.createElement('div'); lp.className = 'paper-out'; lp.textContent = msg.sourceText; l.append(ll, lp);
+    const r = document.createElement('div'); const rl = document.createElement('div'); rl.className = 'diff-col-label'; rl.textContent = t('after');
+    const rp = document.createElement('div'); rp.className = 'paper-out'; rp.textContent = res.text || ''; r.append(rl, rp);
     dgrid.append(l, r); panelDiff.append(dgrid);
   }
 
-  const tabDefs = [['Готовый текст', panelOut], [`Подсветка (${sents.length})`, panelSents]];
-  if (!res.isCheckOnly && msg.sourceText) tabDefs.push(['До → После', panelDiff]);
+  const tabDefs = [[t('tabText'), panelOut], [t('tabSents', sents.length), panelSents]];
+  if (!res.isCheckOnly && msg.sourceText) tabDefs.push([t('tabDiff'), panelDiff]);
   tabDefs.forEach(([title, panel], idx) => {
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'card-tab'; btn.setAttribute('role', 'tab');
     btn.setAttribute('aria-selected', idx === 0 ? 'true' : 'false'); btn.textContent = title;
     btn.onclick = () => {
       tabsRow.querySelectorAll('.card-tab').forEach((b) => b.setAttribute('aria-selected', 'false'));
       btn.setAttribute('aria-selected', 'true');
-      tabDefs.forEach(([, p]) => { p.hidden = true; }); panel.hidden = false;
+      tabDefs.forEach(([, p]) => { p.hidden = true; }); panel.hidden = false; play(panel, 'a-fade');
     };
     tabsRow.append(btn);
   });
 
   const actions = document.createElement('div'); actions.className = 'msg-actions';
-  actions.append(makeCopyControl(outId, 'Копировать'));
-  const rerun = document.createElement('button'); rerun.type = 'button'; rerun.className = 'btn sm'; rerun.textContent = '↻ Повторить';
-  rerun.onclick = () => runHumanizer(msg.sourceText || res.text || '', false);
-  actions.append(rerun);
-  if (light !== 'green' && !res.isCheckOnly) {
-    const fix = document.createElement('button'); fix.type = 'button'; fix.className = 'btn sm yellow'; fix.textContent = 'Исправить жёлтое';
-    fix.onclick = () => runHumanizer(res.text || msg.sourceText || '', false);
-    actions.append(fix);
-  }
-  const inspectBtn = document.createElement('button'); inspectBtn.type = 'button'; inspectBtn.className = 'btn sm'; inspectBtn.style.marginInlineStart = 'auto';
-  inspectBtn.textContent = '9 детекторов →'; inspectBtn.onclick = () => updateInspector(res);
-  actions.append(inspectBtn);
+  const fromSource = (cls) => makeBtn(cls, t(res.isCheckOnly ? 'humBtn' : 'repeat'), () => runHumanizer(msg.sourceText || res.text || '', false), res.isCheckOnly ? 'arrow' : 'redo');
+  if (notReady && !res.isCheckOnly) {
+    // A text with a changed meaning is redone from the source, never polished further.
+    if (meaning.length) actions.append(fromSource('btn sm primary'));
+    else actions.append(makeBtn('btn sm primary', t('improve'), () => runHumanizer(res.text || msg.sourceText || '', false)), fromSource('btn sm quiet'));
+    actions.append(makeCopyControl(outId, true));
+  } else actions.append(makeCopyControl(outId), fromSource('btn sm quiet'));
+  const gap = document.createElement('span'); gap.className = 'spacer';
+  actions.append(gap, makeBtn('btn sm quiet', t('scores'), () => { $('app-shell').classList.remove('right-collapsed'); if (window.innerWidth <= 1120) $('app-shell').classList.add('right-open'); updateInspector(res); }));
 
   card.append(tabsRow, panelOut, panelSents, panelDiff, actions);
   container.append(card);
 }
 
+const countWords = (text) => (String(text || '').match(/[\p{L}\p{N}]+(?:[-'’][\p{L}\p{N}]+)*/gu) || []).length;
+function replySpeed(msg) {
+  if (!msg.tok_per_sec || !msg.eval_count) return 0;
+  return Math.round(countWords(msg.content) * msg.tok_per_sec / msg.eval_count * 10) / 10;
+}
 function renderLocalChatMessage(msg, container, streaming = false) {
   if (msg.role === 'user') {
     const u = document.createElement('div'); u.className = 'msg-user'; u.textContent = msg.content || ''; container.append(u); return u;
   }
-  const card = document.createElement('article'); card.className = 'msg-assistant';
+  const card = document.createElement('article'); card.className = 'msg-assistant reply';
   const head = document.createElement('div'); head.className = 'msg-head';
-  const who = document.createElement('span'); who.className = 'msg-author'; who.textContent = '◈ ' + (msg.model || $('chat-model-select').value || 'dolphin3:8b');
+  const who = document.createElement('span'); who.className = 'msg-author'; who.textContent = shortModel(msg.model || $('chat-model-select').value);
   head.append(who);
   if (msg.tok_per_sec) {
-    const sp = document.createElement('span'); sp.className = 'pill tabular'; sp.style.height = '20px';
-    sp.textContent = `${msg.tok_per_sec} tok/s · ${msg.eval_count || 0} tok`; head.append(sp);
+    const sp = document.createElement('span'); sp.className = 'tabular';
+    sp.textContent = [t('replyWords', countWords(msg.content)), replySpeed(msg) && t('speed', replySpeed(msg))].filter(Boolean).join(' · '); head.append(sp);
   }
   card.append(head);
 
@@ -2009,75 +2265,188 @@ function renderLocalChatMessage(msg, container, streaming = false) {
 
   if (!streaming) {
     const actions = document.createElement('div'); actions.className = 'msg-actions';
-    actions.append(makeCopyControl(bodyId, 'Копировать'));
-    const bridge = document.createElement('button'); bridge.type = 'button'; bridge.className = 'btn sm bridge';
-    bridge.textContent = '✦ Прогнать через Хьюманайзер'; bridge.onclick = () => sendToHumanizer(msg.content || '');
-    const regen = document.createElement('button'); regen.type = 'button'; regen.className = 'btn sm';
-    regen.textContent = '↻ Перегенерировать'; regen.onclick = () => regenerateLastLocalReply();
+    actions.append(makeCopyControl(bodyId));
+    const bridge = makeBtn('btn sm quiet', t('toHum'), () => sendToHumanizer(msg.content || ''), 'arrow');
+    const regen = makeBtn('btn sm quiet', t('regen'), () => regenerateLastLocalReply(), 'redo');
     actions.append(bridge, regen); card.append(actions);
   }
   container.append(card);
   return body;
 }
 
-function renderStream() {
-  const inner = $('stream-inner'); inner.textContent = '';
+function renderSourceNote(text, open) {
+  const box = document.createElement('details'); box.className = 'source-note'; box.open = open;
+  const sum = document.createElement('summary');
+  const name = document.createElement('strong'); name.textContent = t('source');
+  const peek = document.createElement('span'); peek.textContent = text.slice(0, 160);
+  sum.append(name, peek, icon('chevron'));
+  const full = document.createElement('div'); full.textContent = text;
+  box.append(sum, full);
+  return box;
+}
+
+let shownChat = null, shownCount = 0;
+function renderStream(quiet = false) {
+  const inner = $('stream-inner'); inner.textContent = ''; inner.classList.remove('a-rise');
   const c = activeChat();
-  if (!c || !c.messages || !c.messages.length) { renderHero(inner); return; }
-  for (const m of c.messages) {
-    if (c.mode === 'humanizer') {
-      if (m.role === 'user') { const u = document.createElement('div'); u.className = 'msg-user'; u.textContent = m.text || ''; inner.append(u); }
-      else renderHumanizerResultCard(m, inner);
-    } else renderLocalChatMessage(m, inner, false);
+  const empty = !c || !c.messages || !c.messages.length;
+  const count = empty ? 0 : c.messages.length;
+  const moved = !quiet && shownChat !== activeChatId, had = shownCount;
+  const isNew = (i) => !quiet && !moved && i >= had;
+  shownChat = activeChatId; shownCount = count;
+  $('work').classList.toggle('is-empty', empty);
+  $('starters').hidden = !empty; $('starters').textContent = '';
+  if (empty) {
+    renderHero(inner);
+    if (moved) { play(inner, 'a-rise'); stagger($('starters')); play($('starters'), 'a-list'); }
+    return;
   }
-  $('stream-wrap').scrollTop = $('stream-wrap').scrollHeight;
+  $('starters').classList.remove('a-list');
+  const fresh = [];
+  let lastCard = null;
+  c.messages.forEach((m, i) => {
+    const before = inner.childElementCount;
+    if (c.mode === 'chat') {
+      if (c.messages.length > 60 && i === c.messages.length - 60) { const n = document.createElement('div'); n.className = 'mem-note'; n.textContent = t('memNote'); inner.append(n); }
+      renderLocalChatMessage(m, inner, false);
+    } else if (m.role === 'user') {
+      const next = c.messages[i + 1];
+      if (!(next && next.data && next.data.isCheckOnly)) inner.append(renderSourceNote(m.text || '', !next));
+      lastCard = inner.lastElementChild;
+    } else renderHumanizerResultCard(m, inner);
+    if (isNew(i)) fresh.push(...[...inner.children].slice(before));
+  });
+  const wrap = $('stream-wrap');
+  // A long result opens from its start; a chat opens at the newest reply.
+  if (c.mode === 'humanizer' && lastCard) wrap.scrollTop += lastCard.getBoundingClientRect().top - wrap.getBoundingClientRect().top - 12;
+  else wrap.scrollTop = wrap.scrollHeight;
+  if (moved) play(inner, 'a-rise');
+  for (const el of fresh) { play(el, 'a-rise'); if (el.querySelector('.verdict-bar')) play(el, 'result-in'); }
 }
 
 function sendToHumanizer(text) {
   if (!text || !text.trim()) return;
   const humChat = createNewChat('humanizer', true);
-  humChat.title = text.trim().slice(0, 42);
+  humChat.title = autoTitle(text);
   persistChat(humChat); showToast(t('bridgeSent')); runHumanizer(text.trim(), false);
 }
 
-/* ---------- Console ---------- */
-function addLog(level, message) {
-  const ts = new Date().toLocaleTimeString('ru-RU', { hour12: false });
-  const lvl = (level || 'INFO').toUpperCase();
-  consoleLogs.push({ ts, level: lvl, message: String(message) });
-  if (consoleLogs.length > 600) consoleLogs.shift();
-  if (lvl === 'ERROR' || lvl === 'WARNING' || lvl === 'WARN') {
-    consoleErrCount++; $('console-err-badge').textContent = consoleErrCount; $('console-err-badge').hidden = false;
+/* ---------- Journal ---------- */
+// Engine messages are technical, so each one gets a plain sentence; the original stays under the row.
+const DET_NAMES = [
+  [/RAID\+MAGE|#1\b/, 'RAID+MAGE'], [/SuperAnnotate|#8\b/, 'SuperAnnotate'], [/Fast-DetectGPT|#9\b/, 'Fast-DetectGPT'], [/RADAR|#6\b/i, 'RADAR'],
+  [/XLM|#7\b/i, 'XLM-RoBERTa'], [/Desklib|#4\b/i, 'Desklib'], [/ModernBERT|#5\b/i, 'ModernBERT'], [/MAGE|#2\b/, 'MAGE'], [/./, 'RoBERTa'],
+];
+const detName = (s) => DET_NAMES.find(([re]) => re.test(s))[1];
+const goodAudit = (s) => /green=True/.test(s) && !/rhythm=False/.test(s);
+// [pattern, kind (i: step, o: success, w: warning, e: error), text key, arguments]. The key '=' keeps a running row up to date.
+const LOG_RULES = [
+  [/^polish_style\(max\) called:.*words=(\d+)/, 'i', 'lgStart', (m) => [+m[1]]],
+  [/^Loaded (.+?):/, 'o', 'lgDetOk', (m) => [detName(m[1])]],
+  [/^Neural AI detector (.+?): READY/, 'o', 'lgDetOk', (m) => [detName(m[1])]],
+  [/^Neural AI detector (.+?): UNAVAILABLE/, 'w', 'lgDetNo', (m) => [detName(m[1])]],
+  [/^(.*?)(?:detector|model) unavailable/, 'w', 'lgDetNo', (m) => [detName(m[1] || 'RoBERTa')]],
+  [/^Could not score original/, 'w', 'lgScoreNo'],
+  [/^Could not unload model/, 'w', 'lgFreeNo'], [/^(Released cached|Unloaded model)/, 'i', 'lgFreed'],
+  [/^Stage-0 .* accepted/, 'i', 'lgPrepOk'], [/^Stage-0 /, 'i', 'lgPrepNo'],
+  [/^Paragraph tournament .*-> (\d+)%/, 'o', 'lgPara', (m) => [m[1]]],
+  [/unchanged echo/, 'i', 'lgSame'], [/failed sanity/, 'i', 'lgReject'],
+  [/accepted \(temp=.*accepted=(\d+)\/(\d+)\)/, 'i', 'lgVariant', (m) => [m[1], m[2]], true],
+  [/^Surgical RADAR repair targeting (\d+)/, 'i', 'lgSent', (m) => [+m[1]]], [/^Surgical RADAR repair improved .*?-> (\d+)%/, 'o', 'lgSentOk', (m) => [m[1]]],
+  [/part (\d+)\/(\d+) AUDIT/, (s) => (goodAudit(s) ? 'o' : 'i'), (s) => (goodAudit(s) ? 'lgPartOk' : 'lgPartNo'), (m) => [m[1], m[2]]],
+  [/FULL-DOC AUDIT/, (s) => (goodAudit(s) ? 'o' : 'i'), (s) => (goodAudit(s) ? 'lgDocOk' : 'lgDocNo')],
+  [/^Wave \d+ pass \d+ OK .*score=(\d+)%/, 'i', 'lgPass', (m) => [m[1]]],
+  [/^Strict .* gate flagged .*round (\d+)\/(\d+)/, 'i', 'lgRepair', (m) => [m[1], m[2]]],
+  [/^polish_style failed/, 'e', 'lgFail'],
+  [/^Chat stream: (\S+)/, 'i', 'lgChat', (m) => [m[1]]], [/^Chat stream cancelled/, 'i', 'lgChatStop'],
+  [/^Ollama: OK/, 'o', 'lgOllama'], [/^Ollama: ERROR/, 'e', 'eOllama'],
+  [/^(EN|RU\/UK) model .*: INSTALLED/, 'o', 'lgModelOk', (m) => [m[1] === 'EN' ? 'en' : 'ru']], [/^(EN|RU\/UK) model .*: MISSING/, 'e', 'lgModelNo', (m) => [m[1] === 'EN' ? 'en' : 'ru']],
+  [/отменена пользователем|^ОШИБКА: cancelled/i, 'i', 'lgCancelled'], [/детекторы недоступны/i, 'e', 'lgDetsNo'],
+  [/^Нет соединения с GitHub/, 'w', 'lgNoNet'], [/^Установлена последняя версия/, 'o', 'lgUpdLast'], [/локальные правки/, 'w', 'lgUpdDirty'],
+  [/^Ошибка установки зависимостей|pip_install_failed/, 'w', 'lgUpdDeps'], [/^Обновлено до v(\S+)/, 'o', 'lgUpdDone', (m) => [m[1]]], [/git_(fetch|pull)_failed|zip_(update|validation)_failed|^update failed/, 'w', 'lgUpdFail'],
+  [/^Чат «([\s\S]*)» превысил лимит (\d+)/, 'w', 'ntcMsgs', (m) => [m[1], m[2]]], [/^Превышен лимит (\d+) чатов/, 'w', 'ntcLimit', (m) => [m[1]]], [/^Повреждённый файл чатов сохранён как (.+?)\.?$/, 'w', 'ntcChats', (m) => [m[1]]],
+];
+function explainLog(level, raw) {
+  for (const [re, kind, key, args, live] of LOG_RULES) {
+    const m = raw.match(re);
+    if (m) return { kind: typeof kind === 'function' ? kind(raw) : kind, key: typeof key === 'function' ? key(raw) : key, args: args ? args(m) : [], live };
   }
-  renderConsole();
+  if (level === 'ERROR') { const [key, ...args] = errKey(raw); return { kind: 'e', key, args }; }
+  return /^WARN/.test(level) ? { kind: 'w', key: 'lgOtherWarn', args: [] } : { kind: 'i', key: 'lgOther', args: [] };
 }
 
-function renderConsole() {
-  const body = $('console-body'); const q = $('console-search').value.trim().toLowerCase(); body.textContent = '';
-  for (const item of consoleLogs) {
-    if (consoleFilter !== 'ALL') {
-      const want = consoleFilter === 'WARN' ? ['WARN', 'WARNING'] : [consoleFilter];
-      if (!want.includes(item.level)) continue;
-    }
-    if (q && !item.message.toLowerCase().includes(q)) continue;
-    const row = document.createElement('div'); row.className = 'log-line';
-    const ts = document.createElement('span'); ts.className = 'log-ts'; ts.textContent = item.ts;
-    const lv = document.createElement('span'); lv.className = 'log-lvl ' + item.level; lv.textContent = item.level.slice(0, 4);
-    const ms = document.createElement('span'); ms.className = 'log-msg'; ms.textContent = item.message;
-    row.append(ts, lv, ms); body.append(row);
+function addLog(level, message) { const raw = String(message); pushLog(explainLog(String(level || 'INFO').toUpperCase(), raw), raw); }
+function noteLog(kind, key, ...args) { pushLog({ kind, key, args }, ''); }
+function pushLog(entry, raw) {
+  const ts = new Date().toLocaleTimeString(LOCALES[appConfig.ui_language] || LOCALES.ru, { hour12: false });
+  const id = JSON.stringify([entry.kind, entry.key, entry.live ? 0 : entry.args]);
+  let row = consoleLogs[consoleLogs.length - 1];
+  const same = !!row && row.id === id;
+  if (same) { Object.assign(row, { ts, args: entry.args, count: row.count + 1 }); if (row.raws.length >= 60) row.raws.shift(); }
+  else { row = { ...entry, id, ts, count: 1, raws: [] }; consoleLogs.push(row); }
+  if (raw) row.raws.push(raw);
+  let dropped = null;
+  if (consoleLogs.length > 400) dropped = consoleLogs.shift();
+  if (entry.kind === 'e' && $('console-drawer').hidden) {
+    consoleErrCount++; $('console-err-badge').textContent = consoleErrCount; $('console-err-badge').hidden = false; play($('console-err-badge'), 'a-pop');
   }
+  if ($('console-drawer').hidden) return;
+  const body = $('console-body'), pinned = body.scrollHeight - body.scrollTop - body.clientHeight < 40;
+  if (dropped && dropped.el) dropped.el.remove();
+  const old = same ? row.el : null;
+  const el = logMatches(row) ? logRow(row, !!old && old.open) : null;
+  if (!el) { if (old) old.remove(); row.el = null; return; }
+  if (old && old.isConnected) old.replaceWith(el);
+  else { body.querySelector('.log-empty')?.remove(); body.append(el); play(el, 'a-rise'); }
+  if (pinned) body.scrollTop = body.scrollHeight;
+}
+
+function logMatches(row) {
+  if (consoleFilter === 'WARN' ? row.kind !== 'w' : consoleFilter === 'ERROR' && row.kind !== 'e') return false;
+  const q = $('console-search').value.trim().toLowerCase();
+  return !q || [t(row.key, ...row.args), ...row.raws].some((x) => x.toLowerCase().includes(q));
+}
+function logRow(row, open = false) {
+  const more = row.raws.length > 0;
+  const el = document.createElement(more ? 'details' : 'div'); el.className = 'log-row k-' + row.kind; if (open) el.open = true;
+  const main = document.createElement(more ? 'summary' : 'div'); main.className = 'log-main';
+  const cell = (cls, text) => { const s = document.createElement('span'); s.className = cls; s.textContent = text; return s; };
+  const mark = cell('log-mark', ''); mark.append(row.kind === 'i' ? document.createElement('i') : icon(row.kind === 'o' ? 'ok' : 'alert'));
+  main.append(cell('log-ts tabular', row.ts), mark, cell('log-msg', t(row.key, ...row.args)), cell('log-count tabular', row.count > 1 && !row.live ? '×' + row.count : ''));
+  if (more) { const ch = icon('chevron'); ch.classList.add('log-chev'); main.append(ch); }
+  el.append(main);
+  if (more) { const pre = document.createElement('div'); pre.className = 'log-raw'; pre.textContent = row.raws.join('\n'); el.append(pre); }
+  row.el = el;
+  return el;
+}
+function renderConsole() {
+  if ($('console-drawer').hidden) return;
+  const body = $('console-body'); body.textContent = '';
+  const rows = consoleLogs.filter(logMatches);
+  if (rows.length) body.append(...rows.map((row) => logRow(row)));
+  else { const none = document.createElement('div'); none.className = 'log-empty'; none.textContent = t(consoleLogs.length ? 'nothingFound' : 'journalEmpty'); body.append(none); }
   body.scrollTop = body.scrollHeight;
 }
+const journalText = () => consoleLogs.map((row) => [`${row.ts}  ${t(row.key, ...row.args)}${row.count > 1 && !row.live ? ` ×${row.count}` : ''}`, ...row.raws.map((x) => '          ' + x)].join('\n')).join('\n');
 
 function setBusy(busy, msg = '') {
   isBusy = busy; $('btn-send').disabled = busy; $('btn-hum-check').disabled = busy;
-  $('btn-stop').hidden = !busy; $('progress-strip').hidden = !busy;
+  $('progress-strip').hidden = !busy; $('btn-cancel-strip').disabled = false;
+  clearInterval(busyTimer);
+  if (busy) {
+    const started = Date.now();
+    const tick = () => { const sec = Math.floor((Date.now() - started) / 1000); $('progress-time').textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); $('progress-strip').classList.toggle('beat', sec % 2 === 1); };
+    tick(); busyTimer = setInterval(tick, 1000);
+  }
+  if (busy) setProgress(0);
   if (busy && msg) $('progress-text').textContent = msg;
 }
 
 async function cancelActiveJob() {
+  if (!isBusy) return;
+  $('btn-cancel-strip').disabled = true; setProgressText(t('stopping'));
   try { await fetch('/api/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch {}
-  addLog('WARN', 'Запрошена отмена…');
+  noteLog('i', 'logCancel');
 }
 
 async function readSseStream(resp, onEvent) {
@@ -2104,12 +2473,12 @@ async function runHumanizer(rawText, checkOnly = false) {
   if (!text || isBusy) return;
   let c = activeChat();
   if (!c || c.mode !== 'humanizer') c = createNewChat('humanizer', true);
-  if (!c.messages.length) c.title = text.replace(/\s+/g, ' ').slice(0, 44);
+  if (!c.messages.length) c.title = autoTitle(text);
   const lang = $('text-lang').value || 'auto';
   c.messages.push({ role: 'user', text });
   $('thread-title').value = c.title; renderChatList(); renderStream(); persistChat(c);
-  setBusy(true, checkOnly ? 'Проверка 9 детекторами…' : 'Запуск волн хьюманизации…');
-  $('progress-fill').style.width = '10%';
+  setBusy(true, t(checkOnly ? 'checkingText' : 'working'));
+  setProgress(10);
   try {
     if (checkOnly) {
       const res = await fetch('/api/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, language: lang, profile: 'chat' }) });
@@ -2117,25 +2486,26 @@ async function runHumanizer(rawText, checkOnly = false) {
       if (!res.ok) throw new Error(data.error || 'Check failed');
       data.isCheckOnly = true; data.text = text;
       c.messages.push({ role: 'result', sourceText: text, data });
-      persistChat(c); renderStream(); updateInspector(data);
+      persistChat(c); renderChatList(); renderStream(); updateInspector(data);
     } else {
       const resp = await fetch('/api/polish-stream', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, language: lang, profile: 'chat' }) });
       if (!resp.ok) { const err = await resp.json().catch(() => ({ error: resp.statusText })); throw new Error(err.error || 'Stream failed'); }
       await readSseStream(resp, (ev, payload) => {
         if (ev === 'log') addLog(payload.level, payload.message);
         else if (ev === 'progress') {
-          const pct = Math.min(98, Math.max(6, Math.round((payload.current / Math.max(1, payload.total)) * 100)));
-          $('progress-fill').style.width = pct + '%'; $('progress-text').textContent = payload.message || 'Обработка…';
+          setProgress(Math.max(progressPercent(payload), progressNow));
+          if (!$('btn-cancel-strip').disabled) setProgressText(progressText(payload));
         } else if (ev === 'result') {
-          $('progress-fill').style.width = '100%';
+          setProgress(100);
           c.messages.push({ role: 'result', sourceText: text, data: payload });
-          persistChat(c); renderStream(); updateInspector(payload);
+          const failed = failNote(payload); if (failed) addLog('ERROR', failed);
+          persistChat(c); renderChatList(); renderStream(); updateInspector(payload);
         } else if (ev === 'error') {
-          addLog('ERROR', payload.error || 'Ошибка'); showToast('Ошибка: ' + (payload.error || 'unknown'));
+          addLog('ERROR', payload.error || 'unknown error'); showToast(errText(payload.error));
         }
       });
     }
-  } catch (e) { addLog('ERROR', e.message); showToast('Ошибка: ' + e.message); }
+  } catch (e) { addLog('ERROR', e.message); showToast(errText(e.message)); }
   finally { setBusy(false); }
 }
 
@@ -2144,7 +2514,7 @@ async function sendLocalChat(rawText) {
   if (!text || isBusy) return;
   let c = activeChat();
   if (!c || c.mode !== 'chat') c = createNewChat('chat', true);
-  if (!c.messages.length) c.title = text.replace(/\s+/g, ' ').slice(0, 44);
+  if (!c.messages.length) c.title = autoTitle(text);
   c.settings = readDeckSettings();
   c.messages.push({ role: 'user', content: text });
   $('thread-title').value = c.title; renderChatList(); renderStream(); persistChat(c);
@@ -2160,10 +2530,14 @@ async function regenerateLastLocalReply() {
 
 async function streamLocalAssistantReply(c) {
   const s = readDeckSettings(); c.settings = s;
-  setBusy(true, `Генерация ${s.model}…`); $('progress-fill').style.width = '30%';
+  setBusy(true, t('writing')); setProgress(30);
   const inner = $('stream-inner');
   const draftMsg = { role: 'assistant', content: '', model: s.model };
   const liveBody = renderLocalChatMessage(draftMsg, inner, true);
+  // Tokens arrive faster than the eye reads, so the text is redrawn at most every 60 ms.
+  let queued = false;
+  const paint = () => { queued = false; if (!liveBody.isConnected) return; renderMarkdownSafe(liveBody, draftMsg.content); $('stream-wrap').scrollTop = $('stream-wrap').scrollHeight; };
+  play(inner.lastElementChild, 'a-rise');
   $('stream-wrap').scrollTop = $('stream-wrap').scrollHeight;
   try {
     const resp = await fetch('/api/chat-stream', {
@@ -2176,40 +2550,44 @@ async function streamLocalAssistantReply(c) {
     });
     if (!resp.ok) { const err = await resp.json().catch(() => ({ error: resp.statusText })); throw new Error(err.error || 'Chat failed'); }
     await readSseStream(resp, (ev, data) => {
-      if (ev === 'token') { draftMsg.content += data.delta || ''; renderMarkdownSafe(liveBody, draftMsg.content); $('stream-wrap').scrollTop = $('stream-wrap').scrollHeight; }
+      if (ev === 'token') { draftMsg.content += data.delta || ''; if (!queued) { queued = true; setTimeout(paint, 60); } }
       else if (ev === 'log') addLog(data.level, data.message);
-      else if (ev === 'done') { draftMsg.tok_per_sec = data.tok_per_sec; draftMsg.eval_count = data.eval_count; if (data.tok_per_sec) { $('speed-pill').textContent = `${data.tok_per_sec} tok/s`; $('speed-pill').hidden = false; } }
-      else if (ev === 'error') { addLog('ERROR', data.error || 'Chat error'); showToast('Ошибка: ' + (data.error || 'unknown')); }
+      else if (ev === 'done') { draftMsg.tok_per_sec = data.tok_per_sec; draftMsg.eval_count = data.eval_count; lastSpeed = replySpeed(draftMsg); if (lastSpeed) { $('speed-pill').textContent = t('speed', lastSpeed); $('speed-pill').hidden = false; } }
+      else if (ev === 'error') { addLog('ERROR', data.error || 'Chat error'); showToast(errText(data.error)); }
     });
-    if (draftMsg.content.trim()) { c.messages.push(draftMsg); persistChat(c); }
-    renderStream(); renderChatList();
-  } catch (e) { addLog('ERROR', e.message); showToast('Ошибка: ' + e.message); renderStream(); }
+    if (draftMsg.content.trim()) { c.messages.push(draftMsg); persistChat(c); renderChatList(); }
+    renderStream(true); renderChatList();
+  } catch (e) { addLog('ERROR', e.message); showToast(errText(e.message)); renderStream(); }
   finally { setBusy(false); }
 }
 
 /* ---------- Config & Settings Dialog ---------- */
 function switchSettingsPane(paneName) {
   document.querySelectorAll('.dlg-tab').forEach((x) => x.setAttribute('aria-selected', x.dataset.pane === paneName ? 'true' : 'false'));
-  document.querySelectorAll('[data-pane-body]').forEach((pane) => { pane.hidden = pane.dataset.paneBody !== paneName; });
+  document.querySelectorAll('[data-pane-body]').forEach((pane) => { const was = pane.hidden; pane.hidden = pane.dataset.paneBody !== paneName; if (was && !pane.hidden) play(pane, 'a-rise'); });
 }
 
 async function loadConfig() {
   try {
     const res = await fetch('/api/config');
-    appConfig = await res.json();
-    applyTheme(appConfig.theme || 'system');
+    const { corrupted_backup: damaged, ...config } = await res.json();
+    appConfig = config;
+    if (damaged) addNotice('ntcConfig', String(damaged));
     applyUiLang();
-    $('sync-status-text').textContent = appConfig.sync_profiles ? 'Sync' : 'Split';
     populateSettingsDialog(); syncDeckFromChat(); updateInspector();
   } catch {}
+}
+
+function updateProfileLabel() {
+  $('editing-prof-label').textContent = $('cfg-sync').checked ? '' : ' · ' + t(editingProfile === 'chat' ? 'profWin' : 'profMcp');
 }
 
 function populateProfileFields(profName) {
   editingProfile = profName;
   const p = appConfig[profName] || {};
-  $('editing-prof-label').textContent = profName === 'chat' ? 'Чат' : 'AI (MCP)';
-  $('tab-prof-chat').classList.toggle('tg-primary', profName === 'chat');
-  $('tab-prof-mcp').classList.toggle('tg-primary', profName === 'mcp');
+  updateProfileLabel();
+  $('tab-prof-chat').classList.toggle('on', profName === 'chat');
+  $('tab-prof-mcp').classList.toggle('on', profName === 'mcp');
   $('cfg-strict-gate').checked = !!p.strict_paraphrase_gate;
   $('cfg-auto-repair').checked = !!p.auto_repair_yellow;
   $('cfg-hip-rounds').value = p.hip_rounds ?? 5;
@@ -2299,23 +2677,25 @@ async function saveSettings() {
   };
   const res = await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
   appConfig = await res.json();
-  applyTheme(appConfig.theme); applyUiLang();
-  $('sync-status-text').textContent = appConfig.sync_profiles ? 'Sync' : 'Split';
+  applyUiLang();
   updateInspector(); $('settings-dialog').close(); showToast(t('saved'));
 }
 
+function renderHealth() {
+  $('ollama-dot').className = 'status-dot' + (lastHealth === null ? '' : lastHealth ? ' ok' : ' err');
+  $('ollama-status-text').textContent = t(lastHealth === null ? 'connecting' : lastHealth ? 'ready' : 'noOllama');
+}
+
 async function refreshHealth() {
-  try {
-    const res = await fetch('/api/health'); const data = await res.json();
-    $('ollama-dot').className = 'status-dot ' + (data.ok ? 'ok' : 'err');
-    $('ollama-status-text').textContent = data.ok ? 'Ollama OK' : 'Offline';
-  } catch { $('ollama-dot').className = 'status-dot err'; $('ollama-status-text').textContent = 'Offline'; }
+  try { lastHealth = !!(await (await fetch('/api/health')).json()).ok; }
+  catch { lastHealth = false; }
+  renderHealth();
 }
 
 function updateComposerMeta() {
   const val = $('composer-input').value;
   const words = val.trim() ? val.trim().split(/\s+/).length : 0;
-  $('composer-meta').textContent = `${words} слов · ${val.length} симв.`;
+  $('composer-meta').textContent = t('meta', words, val.length);
   const el = $('composer-input'); el.style.height = 'auto'; el.style.height = Math.min(220, Math.max(44, el.scrollHeight)) + 'px';
 }
 
@@ -2329,23 +2709,31 @@ document.querySelectorAll('.mode-btn').forEach((btn) => {
     syncModeUI(); renderChatList(); renderStream(); updateInspector();
   };
 });
-$('btn-new-chat').onclick = () => createNewChat(activeMode, true);
+$('btn-new-chat').onclick = () => { $('app-shell').classList.remove('left-open'); createNewChat(activeMode, true); $('composer-input').focus(); };
 $('chat-search').oninput = renderChatList;
-$('thread-title').onchange = () => { const c = activeChat(); if (!c) return; c.title = $('thread-title').value.trim().slice(0, 120) || c.title; persistChat(c); renderChatList(); };
-$('btn-toggle-left').onclick = () => $('app-shell').classList.toggle('left-collapsed');
+$('thread-title').onchange = () => {
+  const c = activeChat(); if (!c) return;
+  const name = $('thread-title').value.trim().slice(0, 120);
+  if (name && name !== displayTitle(c)) { c.title = name; persistChat(c); renderChatList(); }
+  $('thread-title').value = displayTitle(c);
+};
+$('btn-toggle-left').onclick = () => $('app-shell').classList.toggle(window.innerWidth <= 760 ? 'left-open' : 'left-collapsed');
+$('scrim').onclick = () => $('app-shell').classList.remove('left-open', 'right-open');
+new ResizeObserver(placeModeThumb).observe(document.querySelector('.mode-switch'));
+window.addEventListener('beforeunload', (e) => { if (isBusy) e.preventDefault(); });
 $('btn-toggle-right').onclick = () => { if (window.innerWidth <= 1120) $('app-shell').classList.toggle('right-open'); else $('app-shell').classList.toggle('right-collapsed'); };
 $('btn-toggle-console').onclick = () => { const d = $('console-drawer'); d.hidden = !d.hidden; if (!d.hidden) { consoleErrCount = 0; $('console-err-badge').hidden = true; renderConsole(); } };
 document.querySelectorAll('.console-filter[data-lvl]').forEach((b) => { b.onclick = () => { consoleFilter = b.dataset.lvl; document.querySelectorAll('.console-filter[data-lvl]').forEach((x) => x.classList.toggle('active', x === b)); renderConsole(); }; });
 $('console-search').oninput = renderConsole;
 $('btn-console-clear').onclick = () => { consoleLogs = []; consoleErrCount = 0; $('console-err-badge').hidden = true; renderConsole(); };
-$('btn-console-copy').onclick = () => navigator.clipboard?.writeText(consoleLogs.map((l) => `${l.ts} [${l.level}] ${l.message}`).join('\n')).then(() => showToast(t('copied'))).catch(() => {});
+$('btn-console-copy').onclick = () => navigator.clipboard?.writeText(journalText()).then(() => showToast(t('copied'))).catch(() => {});
 
 $('composer-input').oninput = updateComposerMeta;
 $('composer-input').onkeydown = (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); $('btn-send').click(); } };
 $('btn-send').onclick = () => { const v = $('composer-input').value; if (!v.trim()) return; $('composer-input').value = ''; updateComposerMeta(); if (activeMode === 'humanizer') runHumanizer(v, false); else sendLocalChat(v); };
 $('btn-hum-check').onclick = () => { const v = $('composer-input').value; if (v.trim()) runHumanizer(v, true); };
 $('btn-chat-clear').onclick = () => { const c = activeChat(); if (!c || c.mode !== 'chat') return; c.messages = []; persistChat(c); renderStream(); };
-$('btn-stop').onclick = cancelActiveJob; $('btn-cancel-strip').onclick = cancelActiveJob;
+$('btn-cancel-strip').onclick = cancelActiveJob;
 $('btn-copy-repair').onclick = () => navigator.clipboard?.writeText($('insp-repair-text').textContent).then(() => showToast(t('copied'))).catch(() => {});
 
 ['chat-model-select', 'deck-system', 'deck-ctx', 'deck-pred', 'deck-seed', 'deck-keep'].forEach((id) => $(id).addEventListener('change', writeDeckToActiveChat));
@@ -2372,24 +2760,24 @@ const settingsDlg = $('settings-dialog');
 document.querySelectorAll('.dlg-tab').forEach((tab) => { tab.onclick = () => switchSettingsPane(tab.dataset.pane); });
 $('btn-open-settings').onclick = async () => { await loadConfig(); if (!settingsDlg.open) settingsDlg.showModal(); };
 $('btn-cfg-close').onclick = () => settingsDlg.close();
-$('cfg-sync').onchange = () => { $('profile-bar').hidden = $('cfg-sync').checked; };
+$('cfg-sync').onchange = () => { $('profile-bar').hidden = $('cfg-sync').checked; updateProfileLabel(); };
 $('tab-prof-chat').onclick = () => { appConfig[editingProfile] = collectProfileFields(); populateProfileFields('chat'); };
 $('tab-prof-mcp').onclick = () => { appConfig[editingProfile] = collectProfileFields(); populateProfileFields('mcp'); };
-$('btn-copy-chat-to-mcp').onclick = async () => { const r = await fetch('/api/config/copy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from: 'chat', to: 'mcp' }) }); appConfig = await r.json(); populateProfileFields(editingProfile); showToast('Чат → MCP'); };
-$('btn-copy-mcp-to-chat').onclick = async () => { const r = await fetch('/api/config/copy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from: 'mcp', to: 'chat' }) }); appConfig = await r.json(); populateProfileFields(editingProfile); showToast('MCP → Чат'); };
+$('btn-copy-chat-to-mcp').onclick = async () => { const r = await fetch('/api/config/copy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from: 'chat', to: 'mcp' }) }); appConfig = await r.json(); populateProfileFields(editingProfile); showToast(t('profileCopied')); };
+$('btn-copy-mcp-to-chat').onclick = async () => { const r = await fetch('/api/config/copy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from: 'mcp', to: 'chat' }) }); appConfig = await r.json(); populateProfileFields(editingProfile); showToast(t('profileCopied')); };
 $('btn-cfg-save').onclick = saveSettings;
-$('btn-cfg-reset').onclick = async () => { const r = await fetch('/api/config/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ profile: 'all' }) }); appConfig = await r.json(); populateSettingsDialog(); applyTheme(appConfig.theme); applyUiLang(); showToast(t('resetDone')); };
+$('btn-cfg-reset').onclick = async () => { const r = await fetch('/api/config/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ profile: 'all' }) }); appConfig = await r.json(); populateSettingsDialog(); applyUiLang(); showToast(t('resetDone')); };
 
-$('btn-update-quick').onclick = async () => { await loadConfig(); switchSettingsPane('upd'); if (!settingsDlg.open) settingsDlg.showModal(); checkGithubUpdates(false); };
-$('btn-upd-check').onclick = () => checkGithubUpdates(false);
-$('btn-upd-apply').onclick = applyGithubUpdate;
+$('btn-update-quick').onclick = async () => { await loadConfig(); switchSettingsPane('upd'); if (!settingsDlg.open) settingsDlg.showModal(); if (appConfig.auto_update !== false) checkUpdates(false); };
+$('btn-upd-check').onclick = () => checkUpdates(false);
+$('btn-upd-apply').onclick = applyUpdate;
 $('btn-upd-restart').onclick = restartVerba;
 $('btn-banner-dismiss').onclick = () => { $('update-banner').hidden = true; };
 
 $('btn-theme-cycle').onclick = async () => {
   const order = ['system', 'dark', 'light'];
   const next = order[(order.indexOf(appConfig.theme || 'system') + 1) % order.length];
-  appConfig.theme = next; applyTheme(next);
+  appConfig.theme = next; withCrossfade(() => applyTheme(next)); play($('theme-icon').closest('svg'), 'a-turn');
   await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme: next }) });
 };
 $('ui-lang-select').onchange = async () => {
@@ -2397,13 +2785,20 @@ $('ui-lang-select').onchange = async () => {
   await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ui_language: appConfig.ui_language }) });
 };
 $('btn-check-status').onclick = async () => {
-  if (isBusy) return; $('console-drawer').hidden = false; addLog('INFO', 'Проверка Ollama и всех 9 офлайн-детекторов…');
+  if (isBusy) return;
+  setBusy(true, t('checking')); setProgress(40);
+  let ok = false;
   try {
     const res = await fetch('/api/status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     const data = await res.json();
-    (data.status_text || data.error || '').split('\n').forEach((ln) => { if (ln.trim()) addLog('INFO', ln); });
-    showToast('Проверка 9/9 завершена');
+    const lines = String(data.status_text || data.error || '').split('\n').filter((ln) => ln.trim());
+    const isBad = (ln) => /\b(ERROR|MISSING|UNAVAILABLE)\b/.test(ln);
+    ok = res.ok && lines.length > 0 && !lines.some(isBad);
+    lines.forEach((ln) => addLog(isBad(ln) || !res.ok ? 'WARN' : 'INFO', ln));
   } catch (e) { addLog('ERROR', e.message); }
+  finally { setBusy(false); }
+  if (!ok && $('console-drawer').hidden) $('btn-toggle-console').click();
+  showToast(t(ok ? 'checkOk' : 'checkBad'));
 };
 
 document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === ',') { e.preventDefault(); $('btn-open-settings').click(); } });
@@ -2414,13 +2809,13 @@ window.addEventListener('storage', (e) => { if (e.key === 'color-scheme') applyT
   await loadConfig();
   await refreshHealth();
   await loadModels();
-  try { const res = await fetch('/api/chats'); chats = (await res.json()).chats || []; } catch {}
+  try { const res = await fetch('/api/chats'); const data = await res.json(); chats = data.chats || []; noteStorage(data); } catch {}
   const firstHum = chats.find((c) => c.mode === 'humanizer');
   if (firstHum) activeChatId = firstHum.id;
   else { createNewChat('humanizer', false); activeChatId = chats[0].id; }
   syncModeUI(); renderChatList(); renderStream(); updateInspector();
-  // Async non-blocking GitHub update check on startup
-  setTimeout(() => checkGithubUpdates(true), 600);
+  // With automatic updates off, GitHub is contacted only when the check button is pressed
+  if (appConfig.auto_update !== false) setTimeout(() => checkUpdates(true), 600);
   setInterval(refreshHealth, 15000);
 })();
 </script>
@@ -2429,9 +2824,11 @@ window.addEventListener('storage', (e) => { if (e.key === 'color-scheme') applyT
 """
 
 
-def _check_ollama_health() -> bool:
+def _check_ollama_health(*, allow_remote_ollama: bool = False) -> bool:
     try:
         url = app_config.get_profile("chat").get("ollama_base_url", server.OLLAMA_BASE_URL)
+        if not allow_remote_ollama and not app_config.is_loopback_url(url):
+            return False
         req = urllib.request.Request(f"{url}/api/tags", method="GET")
         with urllib.request.urlopen(req, timeout=2.0) as resp:
             return 200 <= resp.status < 300
@@ -2439,45 +2836,109 @@ def _check_ollama_health() -> bool:
         return False
 
 
-def _list_ollama_models() -> dict[str, Any]:
+def _list_ollama_models(*, allow_remote_ollama: bool = False) -> dict[str, Any]:
     cfg = app_config.load_config()
     url = app_config.get_profile("chat").get("ollama_base_url", server.OLLAMA_BASE_URL)
-    default_chat_model = cfg.get("chat_hub", {}).get("default_model", "dolphin3:8b")
+    default_chat_model = cfg.get("chat_hub", {}).get("default_model", app_config.DEFAULT_CHAT_HUB["default_model"])
     models: list[dict[str, Any]] = []
-    try:
-        req = urllib.request.Request(f"{url}/api/tags", method="GET")
-        with urllib.request.urlopen(req, timeout=3.0) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-        for entry in payload.get("models", []):
-            name = str(entry.get("name", "")).strip()
-            if not name:
-                continue
-            details = entry.get("details") or {}
-            low = name.lower()
-            size_gb = round(float(entry.get("size", 0)) / (1024 ** 3), 1)
-            is_unc = any(h in low for h in _UNCENSORED_HINTS)
-            role = (
-                "EN Humanizer" if "hip-llama3" in low
-                else ("RU/UK Humanizer" if "raiw" in low else ("Uncensored Chat" if is_unc else "General Chat"))
-            )
-            models.append(
-                {
-                    "name": name,
-                    "size_gb": size_gb,
-                    "family": details.get("family", ""),
-                    "parameter_size": details.get("parameter_size", ""),
-                    "quantization": details.get("quantization_level", ""),
-                    "is_uncensored_hint": is_unc,
-                    "role_hint": role,
-                }
-            )
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
-        models = []
+    if allow_remote_ollama or app_config.is_loopback_url(url):
+        try:
+            req = urllib.request.Request(f"{url}/api/tags", method="GET")
+            with urllib.request.urlopen(req, timeout=3.0) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+            for entry in payload.get("models", []):
+                name = str(entry.get("name", "")).strip()
+                if not name:
+                    continue
+                details = entry.get("details") or {}
+                low = name.lower()
+                size_gb = round(float(entry.get("size", 0)) / (1024 ** 3), 1)
+                is_unc = any(h in low for h in _UNCENSORED_HINTS)
+                role = (
+                    "EN Humanizer" if "hip-llama3" in low
+                    else ("RU/UK Humanizer" if "raiw" in low else ("Uncensored Chat" if is_unc else "General Chat"))
+                )
+                models.append(
+                    {
+                        "name": name,
+                        "size_gb": size_gb,
+                        "family": details.get("family", ""),
+                        "parameter_size": details.get("parameter_size", ""),
+                        "quantization": details.get("quantization_level", ""),
+                        "is_uncensored_hint": is_unc,
+                        "role_hint": role,
+                    }
+                )
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+            models = []
 
     models.sort(
         key=lambda m: (0 if m["name"] == default_chat_model else (1 if m["is_uncensored_hint"] else 2), m["name"])
     )
     return {"models": models, "default_chat_model": default_chat_model}
+
+
+def _parse_chat_stream_options(
+    raw_opts: Any,
+    hub_defaults: dict[str, Any],
+) -> tuple[dict[str, Any] | None, str | None]:
+    import math
+
+    if raw_opts is None:
+        raw_opts = {}
+    if not isinstance(raw_opts, dict):
+        return None, "Invalid options: must be an object."
+
+    opts: dict[str, Any] = {}
+    float_keys = (
+        ("temperature", 0.7),
+        ("top_p", 0.8),
+        ("min_p", 0.05),
+        ("repeat_penalty", 1.05),
+    )
+    for key, fallback in float_keys:
+        val = raw_opts.get(key, hub_defaults.get(key, fallback))
+        if isinstance(val, bool):
+            return None, f"Invalid option '{key}': must be a number."
+        try:
+            fval = float(val)
+        except (TypeError, ValueError):
+            return None, f"Invalid option '{key}': must be a number."
+        if not math.isfinite(fval):
+            return None, f"Invalid option '{key}': must be finite."
+        opts[key] = fval
+
+    int_keys = (
+        ("top_k", 20),
+        ("num_ctx", 8192),
+        ("num_predict", 4096),
+    )
+    for key, fallback in int_keys:
+        val = raw_opts.get(key, hub_defaults.get(key, fallback))
+        if isinstance(val, bool):
+            return None, f"Invalid option '{key}': must be an integer."
+        try:
+            if isinstance(val, float) and not val.is_integer():
+                return None, f"Invalid option '{key}': must be an integer."
+            opts[key] = int(val)
+        except (TypeError, ValueError):
+            return None, f"Invalid option '{key}': must be an integer."
+
+    seed_raw = raw_opts.get("seed", 0)
+    if seed_raw is None or seed_raw == "":
+        seed_val = 0
+    elif isinstance(seed_raw, bool):
+        return None, "Invalid option 'seed': must be an integer."
+    else:
+        try:
+            if isinstance(seed_raw, float) and not seed_raw.is_integer():
+                return None, "Invalid option 'seed': must be an integer."
+            seed_val = int(seed_raw)
+        except (TypeError, ValueError):
+            return None, "Invalid option 'seed': must be an integer."
+    if seed_val > 0:
+        opts["seed"] = seed_val
+    return opts, None
 
 
 def _format_sse(event: str, payload: dict[str, Any]) -> bytes:
@@ -2488,12 +2949,88 @@ class StyleEditorHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args) -> None:  # noqa: A002
         return
 
+    def _allow_remote_ollama(self) -> bool:
+        return bool(getattr(self.server, "allow_remote_ollama", False))
+
+    def _allowed_hosts(self) -> set[str]:
+        hosts = {"127.0.0.1", "localhost", "::1"}
+        if getattr(self.server, "allow_remote_bind", False):
+            bind_host = str(getattr(self.server, "bind_host", "")).strip().lower()
+            if bind_host and bind_host not in ("0.0.0.0", "::"):
+                hosts.add(bind_host)
+        return hosts
+
+    def _send_security_headers(self) -> None:
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+        )
+
+    def _check_host_header(self) -> bool:
+        from urllib.parse import urlparse
+
+        raw_host = (self.headers.get("Host") or "").strip()
+        if not raw_host:
+            self._send_json(HTTPStatus.FORBIDDEN, {"error": "Forbidden Host header."})
+            return False
+        if any(ch in raw_host for ch in ("/", "\\", "@", " ")):
+            self._send_json(HTTPStatus.FORBIDDEN, {"error": "Forbidden Host header."})
+            return False
+        try:
+            parsed = urlparse(f"http://{raw_host}")
+            hostname = (parsed.hostname or "").lower()
+            port = parsed.port
+        except ValueError:
+            self._send_json(HTTPStatus.FORBIDDEN, {"error": "Forbidden Host header."})
+            return False
+        expected_port = int(self.server.server_address[1])
+        if hostname not in self._allowed_hosts():
+            self._send_json(HTTPStatus.FORBIDDEN, {"error": "Forbidden Host header."})
+            return False
+        if port != expected_port and not (expected_port == 80 and port is None):
+            self._send_json(HTTPStatus.FORBIDDEN, {"error": "Forbidden Host header."})
+            return False
+        return True
+
+    def _check_post_security(self) -> bool:
+        from urllib.parse import urlparse
+
+        if not self._check_host_header():
+            return False
+        origin = (self.headers.get("Origin") or "").strip()
+        if origin:
+            try:
+                parsed = urlparse(origin)
+                o_host = (parsed.hostname or "").lower()
+                o_port = parsed.port
+            except ValueError:
+                self._send_json(HTTPStatus.FORBIDDEN, {"error": "Forbidden Origin header."})
+                return False
+            expected_port = int(self.server.server_address[1])
+            if (
+                parsed.scheme != "http"
+                or o_host not in self._allowed_hosts()
+                or (o_port != expected_port and not (expected_port == 80 and o_port is None))
+            ):
+                self._send_json(HTTPStatus.FORBIDDEN, {"error": "Forbidden Origin header."})
+                return False
+        ctype = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+        if ctype != "application/json":
+            self._send_json(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": "Content-Type must be application/json."})
+            return False
+        return True
+
     def _send_json(self, code: int, payload: dict[str, Any]) -> None:
         raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "no-store")
+        self._send_security_headers()
         self.end_headers()
         self.wfile.write(raw)
 
@@ -2530,29 +3067,40 @@ class StyleEditorHandler(BaseHTTPRequestHandler):
         return text, lang, profile
 
     def do_GET(self) -> None:  # noqa: N802
+        if not self._check_host_header():
+            return
         if self.path in ("/", "/index.html"):
-            raw = INDEX_HTML.encode("utf-8")
+            raw = INDEX_HTML.replace("__VERSION__", updater.get_local_version(), 1).encode("utf-8")
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("Cache-Control", "no-store")
+            self._send_security_headers()
             self.end_headers()
             self.wfile.write(raw)
             return
         if self.path == "/api/health":
+            allow_remote = self._allow_remote_ollama()
             self._send_json(
                 HTTPStatus.OK,
-                {"ok": _check_ollama_health(), "ollama_url": app_config.get_profile("chat").get("ollama_base_url", server.OLLAMA_BASE_URL)},
+                {
+                    "ok": _check_ollama_health(allow_remote_ollama=allow_remote),
+                    "ollama_url": app_config.get_profile("chat").get("ollama_base_url", server.OLLAMA_BASE_URL),
+                },
             )
             return
         if self.path == "/api/models":
-            self._send_json(HTTPStatus.OK, _list_ollama_models())
+            self._send_json(HTTPStatus.OK, _list_ollama_models(allow_remote_ollama=self._allow_remote_ollama()))
             return
         if self.path == "/api/config":
-            self._send_json(HTTPStatus.OK, app_config.load_config())
+            meta = app_config.load_config_with_meta()
+            payload = dict(meta["config"])
+            if meta["corrupted_backup"]:
+                payload["corrupted_backup"] = meta["corrupted_backup"]
+            self._send_json(HTTPStatus.OK, payload)
             return
         if self.path == "/api/chats":
-            self._send_json(HTTPStatus.OK, {"chats": app_config.load_chats()})
+            self._send_json(HTTPStatus.OK, app_config.load_chats_with_meta())
             return
         if self.path == "/api/update/check":
             self._send_json(HTTPStatus.OK, updater.check_for_updates())
@@ -2562,11 +3110,25 @@ class StyleEditorHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         global _active_cancel_event
 
+        if not self._check_post_security():
+            return
+
         if self.path == "/api/config":
             body, err = self._read_json_body()
             if err is not None:
                 self._send_json(err[0], {"error": err[1]}); return
             assert body is not None
+            if not self._allow_remote_ollama():
+                for prof_key in ("chat", "mcp"):
+                    prof_obj = body.get(prof_key)
+                    if isinstance(prof_obj, dict) and "ollama_base_url" in prof_obj:
+                        candidate_url = str(prof_obj.get("ollama_base_url") or "").strip()
+                        if candidate_url and not app_config.is_loopback_url(candidate_url):
+                            self._send_json(
+                                HTTPStatus.BAD_REQUEST,
+                                {"error": "Remote ollama_base_url requires --allow-remote-ollama."},
+                            )
+                            return
             self._send_json(HTTPStatus.OK, app_config.save_config(body)); return
 
         if self.path == "/api/config/copy":
@@ -2591,7 +3153,7 @@ class StyleEditorHandler(BaseHTTPRequestHandler):
                 self._send_json(err[0], {"error": err[1]}); return
             assert body is not None
             try:
-                self._send_json(HTTPStatus.OK, {"chat": app_config.upsert_chat(body)})
+                self._send_json(HTTPStatus.OK, app_config.upsert_chat_with_meta(body))
             except ValueError as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
             return
@@ -2609,14 +3171,14 @@ class StyleEditorHandler(BaseHTTPRequestHandler):
                 self._send_json(err[0], {"error": err[1]}); return
             assert body is not None
             try:
-                self._send_json(HTTPStatus.OK, {"chat": app_config.upsert_chat(body)})
+                self._send_json(HTTPStatus.OK, app_config.upsert_chat_with_meta(body))
             except ValueError as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
             return
 
         if self.path == "/api/update/apply":
             if not _job_lock.acquire(blocking=False):
-                self._send_json(HTTPStatus.CONFLICT, {"ok": False, "error": "Another job is running."}); return
+                self._send_json(HTTPStatus.CONFLICT, {"ok": False, "error": "Another job is already running."}); return
             try:
                 self._send_json(HTTPStatus.OK, updater.apply_update())
             finally:
@@ -2624,8 +3186,11 @@ class StyleEditorHandler(BaseHTTPRequestHandler):
             return
 
         if self.path == "/api/update/restart":
+            if not _job_lock.acquire(blocking=False):
+                self._send_json(HTTPStatus.CONFLICT, {"restarting": False, "error": "Another job is already running."}); return
+            restart_argv = [arg for arg in sys.argv if arg != "--open"]
             self._send_json(HTTPStatus.OK, {"restarting": True})
-            threading.Timer(0.4, lambda: os.execv(sys.executable, [sys.executable, *sys.argv])).start()
+            threading.Timer(0.4, lambda: os.execv(sys.executable, [sys.executable, *restart_argv])).start()
             return
 
         if self.path == "/api/cancel":
@@ -2687,33 +3252,23 @@ class StyleEditorHandler(BaseHTTPRequestHandler):
             raw_msgs = body.get("messages")
             if not isinstance(raw_msgs, list) or not raw_msgs:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": "messages list cannot be empty."}); return
-            if not _job_lock.acquire(blocking=False):
-                self._send_json(HTTPStatus.CONFLICT, {"error": "Another job is already running."}); return
-
-            cancel_ev = threading.Event()
-            with _cancel_lock:
-                _active_cancel_event = cancel_ev
 
             cfg = app_config.load_config()
             hub_defaults = cfg.get("chat_hub", app_config.DEFAULT_CHAT_HUB)
             ollama_url = app_config.get_profile("chat").get("ollama_base_url", server.OLLAMA_BASE_URL)
-            model = str(body.get("model") or hub_defaults.get("default_model", "dolphin3:8b")).strip()
+            if not self._allow_remote_ollama() and not app_config.is_loopback_url(ollama_url):
+                self._send_json(
+                    HTTPStatus.BAD_REQUEST,
+                    {"error": "Remote ollama_base_url requires --allow-remote-ollama."},
+                )
+                return
+            model = str(body.get("model") or hub_defaults.get("default_model", app_config.DEFAULT_CHAT_HUB["default_model"])).strip()
             system_prompt = str(body.get("system_prompt") if body.get("system_prompt") is not None else hub_defaults.get("system_prompt", "")).strip()
-            keep_alive = str(body.get("keep_alive") or hub_defaults.get("keep_alive", "5m")).strip()
+            keep_alive = str(body.get("keep_alive") or hub_defaults.get("keep_alive", "2m")).strip()
 
-            raw_opts = body.get("options") if isinstance(body.get("options"), dict) else {}
-            opts: dict[str, Any] = {
-                "temperature": float(raw_opts.get("temperature", hub_defaults.get("temperature", 0.8))),
-                "top_p": float(raw_opts.get("top_p", hub_defaults.get("top_p", 0.92))),
-                "top_k": int(raw_opts.get("top_k", hub_defaults.get("top_k", 40))),
-                "min_p": float(raw_opts.get("min_p", hub_defaults.get("min_p", 0.05))),
-                "repeat_penalty": float(raw_opts.get("repeat_penalty", hub_defaults.get("repeat_penalty", 1.08))),
-                "num_ctx": int(raw_opts.get("num_ctx", hub_defaults.get("num_ctx", 8192))),
-                "num_predict": int(raw_opts.get("num_predict", hub_defaults.get("num_predict", 2048))),
-            }
-            seed_val = int(raw_opts.get("seed", 0) or 0)
-            if seed_val > 0:
-                opts["seed"] = seed_val
+            opts, opt_err = _parse_chat_stream_options(body.get("options"), hub_defaults)
+            if opt_err is not None or opts is None:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": opt_err or "Invalid options."}); return
 
             msgs: list[dict[str, str]] = []
             if system_prompt:
@@ -2721,7 +3276,14 @@ class StyleEditorHandler(BaseHTTPRequestHandler):
             for item in raw_msgs[-60:]:
                 if isinstance(item, dict) and item.get("role") in ("user", "assistant", "system"):
                     msgs.append({"role": str(item["role"]), "content": str(item.get("content", ""))})
+            if not msgs or (len(msgs) == 1 and msgs[0]["role"] == "system"):
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "messages list cannot be empty."}); return
 
+            if not _job_lock.acquire(blocking=False):
+                self._send_json(HTTPStatus.CONFLICT, {"error": "Another job is already running."}); return
+
+            cancel_ev = threading.Event()
+            worker_started = False
             events: queue.Queue[tuple[str, dict] | None] = queue.Queue()
 
             def chat_worker() -> None:
@@ -2763,13 +3325,25 @@ class StyleEditorHandler(BaseHTTPRequestHandler):
                     _job_lock.release()
                     events.put(None)
 
-            self.send_response(HTTPStatus.OK)
-            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-            self.send_header("Cache-Control", "no-cache")
-            self.send_header("Connection", "close")
-            self.end_headers()
-            self.close_connection = True
-            threading.Thread(target=chat_worker, daemon=True).start()
+            try:
+                with _cancel_lock:
+                    _active_cancel_event = cancel_ev
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Connection", "close")
+                self._send_security_headers()
+                self.end_headers()
+                self.close_connection = True
+                threading.Thread(target=chat_worker, daemon=True).start()
+                worker_started = True
+            except Exception:
+                if not worker_started:
+                    with _cancel_lock:
+                        if _active_cancel_event is cancel_ev:
+                            _active_cancel_event = None
+                    _job_lock.release()
+                raise
             try:
                 while True:
                     try:
@@ -2798,8 +3372,7 @@ class StyleEditorHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.CONFLICT, {"error": "Another job is already running."}); return
 
             cancel_ev = threading.Event()
-            with _cancel_lock:
-                _active_cancel_event = cancel_ev
+            worker_started = False
             events: queue.Queue[tuple[str, dict] | None] = queue.Queue()
 
             def progress_cb(cur: float, total: float, msg: str) -> None:
@@ -2826,13 +3399,25 @@ class StyleEditorHandler(BaseHTTPRequestHandler):
                     _job_lock.release()
                     events.put(None)
 
-            self.send_response(HTTPStatus.OK)
-            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-            self.send_header("Cache-Control", "no-cache")
-            self.send_header("Connection", "close")
-            self.end_headers()
-            self.close_connection = True
-            threading.Thread(target=worker, daemon=True).start()
+            try:
+                with _cancel_lock:
+                    _active_cancel_event = cancel_ev
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Connection", "close")
+                self._send_security_headers()
+                self.end_headers()
+                self.close_connection = True
+                threading.Thread(target=worker, daemon=True).start()
+                worker_started = True
+            except Exception:
+                if not worker_started:
+                    with _cancel_lock:
+                        if _active_cancel_event is cancel_ev:
+                            _active_cancel_event = None
+                    _job_lock.release()
+                raise
             try:
                 while True:
                     try:
@@ -2850,9 +3435,18 @@ class StyleEditorHandler(BaseHTTPRequestHandler):
         self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found."})
 
 
-def create_server(host: str = "127.0.0.1", port: int = 7860) -> ThreadingHTTPServer:
+def create_server(
+    host: str = "127.0.0.1",
+    port: int = 7860,
+    *,
+    allow_remote_bind: bool = False,
+    allow_remote_ollama: bool = False,
+) -> ThreadingHTTPServer:
     httpd = ThreadingHTTPServer((host, port), StyleEditorHandler)
     httpd.daemon_threads = True
+    httpd.allow_remote_bind = bool(allow_remote_bind)  # type: ignore[attr-defined]
+    httpd.allow_remote_ollama = bool(allow_remote_ollama or os.getenv("VERBA_ALLOW_REMOTE_OLLAMA") == "1")  # type: ignore[attr-defined]
+    httpd.bind_host = host  # type: ignore[attr-defined]
     return httpd
 
 
@@ -2861,9 +3455,37 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=7860, help="Bind port (default: 7860)")
     parser.add_argument("--open", action="store_true", help="Open browser automatically")
+    parser.add_argument(
+        "--allow-remote-bind",
+        action="store_true",
+        help="Allow binding outside localhost (unsafe on untrusted networks).",
+    )
+    parser.add_argument(
+        "--allow-remote-ollama",
+        action="store_true",
+        help="Allow connecting to a non-loopback Ollama server URL.",
+    )
     args = parser.parse_args(argv)
 
-    httpd = create_server(args.host, args.port)
+    loopback_hosts = {"127.0.0.1", "localhost", "::1"}
+    if args.host.strip().lower() not in loopback_hosts:
+        if not args.allow_remote_bind:
+            print(
+                f"Refusing to bind Verba to non-loopback host '{args.host}' without --allow-remote-bind.",
+                file=sys.stderr,
+            )
+            return 2
+        print(
+            f"WARNING: Binding Verba to '{args.host}' exposes local chats and controls to the network!",
+            file=sys.stderr,
+        )
+
+    httpd = create_server(
+        args.host,
+        args.port,
+        allow_remote_bind=args.allow_remote_bind,
+        allow_remote_ollama=args.allow_remote_ollama,
+    )
     url = f"http://{args.host}:{httpd.server_address[1]}"
     print(f"Verba v{updater.get_local_version()} running at {url} (100% local, Ctrl+C to stop)", flush=True)
     if args.open:

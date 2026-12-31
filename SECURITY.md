@@ -6,7 +6,7 @@
 
 - **100% local inference:** rewriting runs against your local Ollama instance (`127.0.0.1:11434`), and detection runs locally with `HF_HUB_OFFLINE=1`.
 - **Loopback-only Web Hub (`ui.py`):** binds strictly to `127.0.0.1:7860` by default, accepts one active job at a time (`409` on concurrent calls to prevent RAM thrashing), enforces a 100,000-character limit, and persists local chat history **only** on your own machine (`~/.style-editor/chats.json`).
-- **Optional GitHub update checker (`updater.py`):** when `ui.py` starts (and `auto_update` is enabled), it checks `api.github.com/repos/rettargatted/style-editor/commits/main` and `raw.githubusercontent.com` for newer versions without sending any text or user data. It refuses to overwrite dirty git worktrees or `.venv`. Disable anytime in **Settings → Обновления GitHub**.
+- **Optional GitHub update checker (`updater.py`):** when `ui.py` starts (and `auto_update` is enabled), it checks `api.github.com/repos/rettargatted/style-editor/commits/main` and `raw.githubusercontent.com` for newer versions without sending any text or user data. It refuses to overwrite dirty git worktrees or `.venv`. To turn it off, clear **Check and install automatically** in **Settings → Updates**. The window then contacts GitHub only when you press the update check button yourself.
 - **No accounts, keys, or telemetry:** nothing is sent to third-party humanizers, AI detectors, analytics services, or author servers.
 - **No silent edits to your AI client:** the installer prints copy-paste commands and does not touch `~/.claude/`, `~/.cursor/`, `~/.codex/`, `~/.gemini/`, or client configs without your explicit consent.
 

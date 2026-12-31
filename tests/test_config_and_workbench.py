@@ -71,9 +71,75 @@ class TestDualProfileConfig(unittest.TestCase):
         self.assertEqual(saved["chat"]["target_mage_pct"], 0)
 
         self.cfg_path.write_text("{corrupt json!!!", encoding="utf-8")
-        recovered = app_config.load_config(path=self.cfg_path)
-        self.assertEqual(recovered["version"], app_config.CONFIG_VERSION)
-        self.assertTrue(recovered["sync_profiles"])
+        meta = app_config.load_config_with_meta(path=self.cfg_path)
+        self.assertEqual(meta["config"]["version"], app_config.CONFIG_VERSION)
+        self.assertTrue(meta["config"]["sync_profiles"])
+        self.assertIsNotNone(meta["corrupted_backup"])
+        backup_path = self.cfg_path.parent / meta["corrupted_backup"]
+        self.assertTrue(backup_path.is_file())
+        self.assertEqual(backup_path.read_text(encoding="utf-8"), "{corrupt json!!!")
+
+    def test_corrupt_chats_quarantined_and_bak_created(self) -> None:
+        chats_path = Path(self._td.name) / "chats.json"
+        chats_path.write_text("{broken chats!!!", encoding="utf-8")
+
+        meta = app_config.load_chats_with_meta(path=chats_path)
+        self.assertEqual(meta["chats"], [])
+        self.assertIsNotNone(meta["corrupted_backup"])
+        self.assertIn("повреждён", meta["corrupted_backup"])
+        quarantined = chats_path.parent / meta["corrupted_backup"]
+        self.assertTrue(quarantined.is_file())
+        self.assertEqual(quarantined.read_text(encoding="utf-8"), "{broken chats!!!")
+
+        # Saving new chats afterwards must keep quarantined file and create rolling .bak
+        app_config.upsert_chat({"id": "c1", "mode": "chat", "title": "First", "updated_at": 1}, path=chats_path)
+        app_config.upsert_chat({"id": "c2", "mode": "chat", "title": "Second", "updated_at": 2}, path=chats_path)
+        self.assertTrue(quarantined.is_file())
+        self.assertTrue((chats_path.parent / "chats.json.bak").is_file())
+        bak_data = json.loads((chats_path.parent / "chats.json.bak").read_text(encoding="utf-8"))
+        self.assertEqual(len(bak_data), 1)
+        self.assertEqual(bak_data[0]["id"], "c1")
+
+    def test_concurrent_20_upsert_chats_all_preserved(self) -> None:
+        chats_path = Path(self._td.name) / "chats.json"
+        barrier = threading.Barrier(20)
+        errors: list[Exception] = []
+
+        def worker(idx: int) -> None:
+            try:
+                barrier.wait(timeout=5)
+                app_config.upsert_chat(
+                    {"id": f"chat_{idx}", "mode": "chat", "title": f"Chat {idx}", "updated_at": float(idx)},
+                    path=chats_path,
+                )
+            except Exception as exc:
+                errors.append(exc)
+
+        threads = [threading.Thread(target=worker, args=(i,)) for i in range(20)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=10)
+
+        self.assertEqual(errors, [])
+        loaded = app_config.load_chats(path=chats_path)
+        self.assertEqual(len(loaded), 20)
+        self.assertEqual({c["id"] for c in loaded}, {f"chat_{i}" for i in range(20)})
+
+    def test_chat_and_message_limit_warnings(self) -> None:
+        chats_path = Path(self._td.name) / "chats.json"
+        many_msgs = [{"role": "user", "content": f"m{i}"} for i in range(305)]
+        res = app_config.upsert_chat_with_meta(
+            {"id": "big", "mode": "chat", "title": "Big Chat", "messages": many_msgs, "updated_at": 100},
+            path=chats_path,
+        )
+        self.assertEqual(len(res["chat"]["messages"]), app_config.MAX_MESSAGES_PER_CHAT)
+        self.assertTrue(any("300" in w for w in res["warnings"]))
+
+        many_chats = [{"id": f"c_{i}", "mode": "chat", "title": f"C{i}", "updated_at": float(i)} for i in range(205)]
+        saved_meta = app_config.save_chats_with_meta(many_chats, path=chats_path)
+        self.assertEqual(len(saved_meta["chats"]), app_config.MAX_CHATS)
+        self.assertTrue(any("200" in w for w in saved_meta["warnings"]))
 
 
 class TestTrafficLightAndJobControls(unittest.TestCase):
@@ -393,6 +459,23 @@ class TestGitHubAutoUpdater(unittest.TestCase):
             self.assertFalse(res["ok"])
             self.assertEqual(res["reason"], "dirty_worktree")
 
+    def test_no_update_when_local_copy_is_ahead_of_github(self) -> None:
+        fake_commit = {"sha": "deadbeef1234567890", "commit": {"message": "Older commit"}}
+        with (
+            mock.patch.object(updater, "_http_get_json", return_value=fake_commit),
+            mock.patch.object(updater, "_http_get_text", return_value="2.1.0"),
+            mock.patch.object(updater, "get_local_version", return_value="2.1.0"),
+            mock.patch.object(updater, "get_local_sha", return_value="1111111111111111"),
+            mock.patch.object(updater, "is_git_repo", return_value=True),
+            mock.patch.object(updater, "is_git_dirty", return_value=False),
+            mock.patch.object(updater, "_run_git", return_value=(0, "", "")) as run_git,
+        ):
+            info = updater.check_for_updates()
+        self.assertTrue(info["ok"])
+        self.assertFalse(info["update_available"])
+        self.assertFalse(info["can_auto_update"])
+        self.assertIn("--is-ancestor", run_git.call_args.args[0])
+
     def test_safe_extract_zip_skips_venv_and_blocks_traversal(self) -> None:
         import io as _io
         import zipfile as _zip
@@ -408,6 +491,214 @@ class TestGitHubAutoUpdater(unittest.TestCase):
             self.assertEqual(count, 1)
             self.assertTrue((dest / "VERSION").is_file())
             self.assertFalse((dest / ".venv" / "bad.txt").exists())
+
+    def test_no_update_when_same_version_new_commit(self) -> None:
+        fake_commit = {"sha": "deadbeef1234567890", "commit": {"message": "Docs tweak"}}
+        with (
+            mock.patch.object(updater, "_http_get_json", return_value=fake_commit),
+            mock.patch.object(updater, "_http_get_text", return_value="2.1.0"),
+            mock.patch.object(updater, "get_local_version", return_value="2.1.0"),
+            mock.patch.object(updater, "get_local_sha", return_value="1111111111111111"),
+            mock.patch.object(updater, "is_git_repo", return_value=True),
+            mock.patch.object(updater, "is_git_dirty", return_value=False),
+            mock.patch.object(updater, "_contains_commit", return_value=False),
+        ):
+            info = updater.check_for_updates()
+        self.assertTrue(info["ok"])
+        self.assertFalse(info["update_available"])
+        self.assertFalse(info["can_auto_update"])
+
+    def _build_zip(self, files: dict[str, str], prefix: str = "style-editor-abc123") -> bytes:
+        import io as _io
+        import zipfile as _zip
+
+        buf = _io.BytesIO()
+        with _zip.ZipFile(buf, "w") as zf:
+            for rel, content in files.items():
+                zf.writestr(f"{prefix}/{rel}", content)
+        return buf.getvalue()
+
+    def test_non_git_dirty_and_legacy_without_manifest_blocked(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            (base / "VERSION").write_text("2.1.0\n", encoding="utf-8")
+            (base / "server.py").write_text("print('local edit')\n", encoding="utf-8")
+            fake_commit = {"sha": "abcdef1234567890", "commit": {"message": "Release v2.2.0"}}
+            with (
+                mock.patch.object(updater, "_http_get_json", return_value=fake_commit),
+                mock.patch.object(updater, "_http_get_text", return_value="2.2.0"),
+            ):
+                # Legacy folder without manifest must be treated as dirty
+                info = updater.check_for_updates(base)
+                self.assertTrue(info["is_dirty"])
+                self.assertFalse(info["can_auto_update"])
+                res = updater.apply_update(base)
+                self.assertFalse(res["ok"])
+                self.assertEqual(res["reason"], "dirty_worktree")
+                self.assertEqual((base / "server.py").read_text(encoding="utf-8"), "print('local edit')\n")
+
+                # Folder with manifest and local edit must report exact modified file
+                updater._write_manifest(
+                    base,
+                    "1111111111111111",
+                    "2.1.0",
+                    {
+                        "VERSION": updater._sha256_file(base / "VERSION"),
+                        "server.py": "0" * 64,
+                    },
+                )
+                info2 = updater.check_for_updates(base)
+                self.assertTrue(info2["is_dirty"])
+                self.assertIn("server.py", info2["modified_files"])
+                res2 = updater.apply_update(base)
+                self.assertFalse(res2["ok"])
+                self.assertEqual(res2["reason"], "dirty_worktree")
+                self.assertIn("server.py", res2["modified_files"])
+                self.assertEqual((base / "server.py").read_text(encoding="utf-8"), "print('local edit')\n")
+
+    def test_non_git_clean_update_exact_sha_deletes_removed_and_keeps_untracked(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            (base / "VERSION").write_text("2.1.0\n", encoding="utf-8")
+            (base / "server.py").write_text("V = 1\n", encoding="utf-8")
+            (base / "old_module.py").write_text("OLD = True\n", encoding="utf-8")
+            (base / ".venv").mkdir()
+            (base / ".venv" / "keep.txt").write_text("venv", encoding="utf-8")
+            updater._write_manifest(
+                base,
+                "1111111111111111",
+                "2.1.0",
+                updater._collect_tree_hashes(base),
+            )
+            (base / "notes.txt").write_text("user note", encoding="utf-8")
+            remote_sha = "abcdef1234567890"
+            new_zip = self._build_zip(
+                {
+                    "VERSION": "2.2.0\n",
+                    "server.py": "V = 2\n",
+                    "new_helper.py": "NEW = True\n",
+                },
+                prefix=f"style-editor-{remote_sha}",
+            )
+            fake_commit = {"sha": remote_sha, "commit": {"message": "Release v2.2.0"}}
+            seen_urls: list[str] = []
+
+            def fake_get_bytes(url: str, timeout: float = 30.0) -> bytes:
+                seen_urls.append(url)
+                return new_zip
+
+            with (
+                mock.patch.object(updater, "_http_get_json", return_value=fake_commit),
+                mock.patch.object(updater, "_http_get_text", return_value="2.2.0"),
+                mock.patch.object(updater, "_http_get_bytes", side_effect=fake_get_bytes),
+            ):
+                res = updater.apply_update(base)
+
+            self.assertTrue(res["ok"])
+            self.assertTrue(res["updated"])
+            self.assertEqual(seen_urls, [f"https://codeload.github.com/{updater.REPO_OWNER}/{updater.REPO_NAME}/zip/{remote_sha}"])
+            self.assertEqual((base / "VERSION").read_text(encoding="utf-8").strip(), "2.2.0")
+            self.assertEqual((base / "server.py").read_text(encoding="utf-8"), "V = 2\n")
+            self.assertTrue((base / "new_helper.py").is_file())
+            self.assertFalse((base / "old_module.py").exists())
+            self.assertTrue((base / ".venv" / "keep.txt").is_file())
+            self.assertTrue((base / "notes.txt").is_file())
+            self.assertTrue((base / updater.MANIFEST_FILE).is_file())
+            self.assertEqual((base / updater.COMMIT_STAMP_FILE).read_text(encoding="utf-8").strip(), remote_sha)
+
+    def test_non_git_bad_syntax_rejected_before_touching_live_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            (base / "VERSION").write_text("2.1.0\n", encoding="utf-8")
+            (base / "server.py").write_text("GOOD = 1\n", encoding="utf-8")
+            updater._write_manifest(base, "1111111111111111", "2.1.0", updater._collect_tree_hashes(base))
+            bad_zip = self._build_zip({"VERSION": "2.2.0\n", "server.py": "def broken(:\n"})
+            with (
+                mock.patch.object(updater, "_http_get_json", return_value={"sha": "deadbeef1234", "commit": {"message": "bad"}}),
+                mock.patch.object(updater, "_http_get_text", return_value="2.2.0"),
+                mock.patch.object(updater, "_http_get_bytes", return_value=bad_zip),
+            ):
+                res = updater.apply_update(base)
+            self.assertFalse(res["ok"])
+            self.assertEqual(res["reason"], "zip_validation_failed")
+            self.assertEqual((base / "server.py").read_text(encoding="utf-8"), "GOOD = 1\n")
+
+    def test_non_git_copy_failure_and_pip_failure_rollback(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            (base / "VERSION").write_text("2.1.0\n", encoding="utf-8")
+            (base / "server.py").write_text("ORIG = 1\n", encoding="utf-8")
+            (base / "requirements.txt").write_text("httpx==0.27.0\n", encoding="utf-8")
+            updater._write_manifest(base, "1111111111111111", "2.1.0", updater._collect_tree_hashes(base))
+            new_zip = self._build_zip({
+                "VERSION": "2.2.0\n",
+                "server.py": "NEW = 2\n",
+                "extra.py": "X = 3\n",
+                "requirements.txt": "httpx==99.0.0\n",
+            })
+
+            # 1. Mid-copy failure rolls back completely
+            real_copy = updater._apply_copy_file
+            calls = {"n": 0}
+
+            def flaky_copy(src: Path, dst: Path) -> None:
+                calls["n"] += 1
+                if calls["n"] == 2:
+                    raise OSError("disk full")
+                real_copy(src, dst)
+
+            with (
+                mock.patch.object(updater, "_http_get_json", return_value={"sha": "aaaa1111", "commit": {"message": "v2.2.0"}}),
+                mock.patch.object(updater, "_http_get_text", return_value="2.2.0"),
+                mock.patch.object(updater, "_http_get_bytes", return_value=new_zip),
+                mock.patch.object(updater, "_apply_copy_file", side_effect=flaky_copy),
+            ):
+                res_copy = updater.apply_update(base)
+            self.assertFalse(res_copy["ok"])
+            self.assertTrue(res_copy["rolled_back"])
+            self.assertEqual((base / "VERSION").read_text(encoding="utf-8"), "2.1.0\n")
+            self.assertEqual((base / "server.py").read_text(encoding="utf-8"), "ORIG = 1\n")
+            self.assertFalse((base / "extra.py").exists())
+
+            # 2. pip failure rolls back completely and does not report deps_updated
+            with (
+                mock.patch.object(updater, "_http_get_json", return_value={"sha": "bbbb2222", "commit": {"message": "v2.2.0"}}),
+                mock.patch.object(updater, "_http_get_text", return_value="2.2.0"),
+                mock.patch.object(updater, "_http_get_bytes", return_value=new_zip),
+                mock.patch.object(updater, "_install_requirements", return_value=(False, "pip boom")),
+            ):
+                res_pip = updater.apply_update(base)
+            self.assertFalse(res_pip["ok"])
+            self.assertEqual(res_pip["reason"], "pip_install_failed")
+            self.assertTrue(res_pip["rolled_back"])
+            self.assertEqual((base / "VERSION").read_text(encoding="utf-8"), "2.1.0\n")
+            self.assertEqual((base / "server.py").read_text(encoding="utf-8"), "ORIG = 1\n")
+            self.assertFalse((base / "extra.py").exists())
+
+    def test_restart_endpoint_blocked_while_job_running(self) -> None:
+        httpd = ui.create_server("127.0.0.1", 0)
+        port = httpd.server_address[1]
+        t = threading.Thread(target=httpd.serve_forever, daemon=True)
+        t.start()
+        ui._job_lock.acquire()
+        try:
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/update/restart",
+                data=b"{}",
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                urllib.request.urlopen(req, timeout=5)
+                self.fail("Expected 409 Conflict")
+            except urllib.error.HTTPError as exc:
+                self.assertEqual(exc.code, 409)
+                self.assertIn("Another job is already running", exc.read().decode("utf-8"))
+        finally:
+            ui._job_lock.release()
+            httpd.shutdown()
+            httpd.server_close()
+            t.join(timeout=2)
 
     def test_api_update_check_endpoint(self) -> None:
         httpd = ui.create_server("127.0.0.1", 0)
@@ -428,6 +719,23 @@ class TestGitHubAutoUpdater(unittest.TestCase):
             httpd.shutdown()
             httpd.server_close()
             t.join(timeout=2)
+
+    def test_find_local_modifications_preserves_first_filename_without_truncation(self) -> None:
+        import subprocess
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            subprocess.run(["git", "init", "-q"], cwd=str(repo), check=True)
+            subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=str(repo), check=True)
+            subprocess.run(["git", "config", "user.name", "Test"], cwd=str(repo), check=True)
+            (repo / "cli.py").write_text("print('v1')\n", encoding="utf-8")
+            (repo / "second file.txt").write_text("hello v1\n", encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=str(repo), check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=str(repo), check=True)
+            (repo / "cli.py").write_text("print('v2')\n", encoding="utf-8")
+            (repo / "second file.txt").write_text("hello v2\n", encoding="utf-8")
+            dirty, files = updater.find_local_modifications(repo)
+            self.assertTrue(dirty)
+            self.assertEqual(files, ["cli.py", "second file.txt"])
 
 
 if __name__ == "__main__":
