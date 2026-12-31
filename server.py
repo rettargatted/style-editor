@@ -132,6 +132,16 @@ CHUNK_MAX_CHARS = 1800
 REQUEST_TIMEOUT = 300.0
 EXPECTED_DETECTOR_COUNT = 9
 EN_MAX_WALL_SECONDS = 240.0
+EN_WALL_SECONDS_PER_WORD = 4.0
+
+
+def _en_wall_seconds(cfg: dict | None, word_count: int) -> float:
+    """Time budget for an EN rewrite: the configured value, or one that grows with the text."""
+    configured = (cfg or {}).get("max_wall_seconds")
+    if configured is not None:
+        return float(configured)
+    return max(EN_MAX_WALL_SECONDS, EN_WALL_SECONDS_PER_WORD * word_count)
+
 TARGET_AI_PCT = 10  # Relentless zero-AI target across all local detectors
 MIN_REWRITE_WORDS = 0
 MIN_REWRITE_CHARS = 0
@@ -4911,7 +4921,8 @@ def _polish_style_sync(
                 eff_wave_size = int(cfg.get("hip_wave_size", HIP_WAVE_SIZE))
                 eff_max_waves = int(cfg.get("hip_max_waves", HIP_MAX_WAVES))
                 eff_rounds = int(cfg.get("hip_rounds", HIP_EN_ROUNDS))
-                max_wall = float(cfg.get("max_wall_seconds", EN_MAX_WALL_SECONDS))
+                max_wall = _en_wall_seconds(cfg, len(cleaned.split()))
+                cfg = {**cfg, "max_wall_seconds": max_wall}
                 deadline = time.monotonic() + max_wall
                 final_text, max_passes, kept, after = _run_en_batched_waves(
                     client,

@@ -1806,6 +1806,36 @@ class TestStage2QualityAndScoring(unittest.TestCase):
         self.assertIn("A small fee applies to late returns.", repaired)
         self.assertEqual(server._audit_meaning(orig, repaired, "en")[1], [])
 
+    def test_en_wall_clock_budget_grows_with_text_length(self) -> None:
+        self.assertEqual(server._en_wall_seconds({}, 20), 240.0)
+        self.assertEqual(server._en_wall_seconds(None, 750), 3000.0)
+        self.assertEqual(server._en_wall_seconds({"max_wall_seconds": 90}, 750), 90.0)
+
+        seen: dict = {}
+
+        def fake_waves(client, chunks, **kwargs):
+            seen.update(kwargs)
+            raise RuntimeError("stop here")
+
+        fake_client = mock.MagicMock()
+        fake_client.__enter__.return_value = fake_client
+        fake_client.get.return_value.json.return_value = {
+            "models": [{"name": server.MODEL_EN}, {"name": server.MODEL_EN + ":latest"}]
+        }
+        text = " ".join(["The library opened a new reading room for students last week."] * 70)
+        with (
+            mock.patch.object(server.httpx, "Client", return_value=fake_client),
+            mock.patch.object(server.time, "monotonic", return_value=1000.0),
+            mock.patch.object(server, "_run_en_batched_waves", side_effect=fake_waves),
+        ):
+            try:
+                server._polish_style_sync(text, "en")
+            except RuntimeError:
+                pass
+        budget = 4.0 * len(text.split())
+        self.assertEqual(seen["cfg"]["max_wall_seconds"], budget)
+        self.assertEqual(seen["deadline"], 1000.0 + budget)
+
     def test_en_wall_clock_deadline_and_no_improvement_early_stop(self) -> None:
         orig = "The office opens on Tuesday morning. Standard reviews take three days. Visitors must sign in at the desk."
         bad_ev = {
